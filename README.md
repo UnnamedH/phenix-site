@@ -66,3 +66,7 @@ Any static host works. With GitHub Pages: Settings → Pages → deploy from bra
 ## Design guidelines
 
 UI follows the Vercel Web Interface Guidelines; the skill is vendored in `.claude/skills/web-design-guidelines`.
+
+## Fonts
+
+Text uses Pixelify Sans (Google Fonts). Digits use a small self-hosted subset of Jersey 10 (`fonts/digits.woff2`, SIL Open Font License 1.1) because Pixelify Sans digits are easy to mix up (5/S, 2/Z, 6/8).
