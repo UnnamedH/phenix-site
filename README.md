@@ -7,6 +7,24 @@ A plain static site (HTML, CSS and JS) with no build step and no server.
 
 In `config.js`, `MAINTENANCE: true` sends every visitor to `maintenance.html` ("Chers membres, le royaume est en cours de chargement, merci de patienter !"). Set it to `false` to show the real site. That is the only line to change.
 
+## "Dernière modification" date
+
+The line under the families shows when the scores last changed. A published sheet cannot say when it was edited, so the sheet stores the date itself: any row above the headers with a label like `Dernière mise à jour:` followed by a date (`2026-11-28 14:05`, or `28/11/2026 14:05`). The time is shown as written, with no time-zone conversion. If the sheet has no date, nothing is shown.
+
+To stamp it automatically on every edit: in the sheet, **Extensions → Apps Script**, paste this and save. It writes the date into cells `B1:C1` of the published tab (here called `Site`):
+
+```js
+function onEdit(e) {
+  var site = e.source.getSheetByName("Site");
+  if (!site) return;
+  var stamp = Utilities.formatDate(new Date(), Session.getScriptTimeZone(), "yyyy-MM-dd HH:mm");
+  site.getRange("B1").setValue("Dernière mise à jour:");
+  site.getRange("C1").setNumberFormat("@").setValue(stamp); // "@" keeps it as plain text
+}
+```
+
+Set the script's time zone under **Project Settings** so the time is right. Edits made by hand count; values changed only by a formula or an import do not.
+
 ## Updating the scores
 
 **Option A: edit the JSON (the default).** Change the numbers in `data/patrols.json`, set `updated` to today's date, then commit.

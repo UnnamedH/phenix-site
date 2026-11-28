@@ -2,8 +2,7 @@
   "use strict";
 
   var nf = new Intl.NumberFormat("fr-FR", { maximumFractionDigits: 2 });
-  var df = new Intl.DateTimeFormat("fr-FR", { dateStyle: "long" });
-  var tf = new Intl.DateTimeFormat("fr-FR", { hour: "2-digit", minute: "2-digit" });
+  var df = new Intl.DateTimeFormat("fr-FR", { dateStyle: "long", timeZone: "UTC" });
 
   function el(tag, attrs, text) {
     var node = document.createElement(tag);
@@ -50,12 +49,58 @@
     return isFinite(n) ? n : 0;
   }
 
+  // ── "Last change" date ─────────────────────────────────────
+  // A published sheet cannot tell us when it was edited, so the sheet carries the
+  // date itself: any row with a label like "Dernière mise à jour:" followed by a
+  // date (ISO "2026-11-28 14:05", or day/month/year). It is shown as written, with
+  // no time-zone conversion.
+  var WHEN_LABEL = /derni[eè]re\s+(mise\s+[àa]\s+jour|modification)|mise\s+[àa]\s+jour|last\s+(update|change|modified)/i;
+
+  function parseWhen(v) {
+    var s = String(v == null ? "" : v).trim(), m, y, mo, d, h = null, mi = null;
+    if ((m = /^(\d{4})-(\d{1,2})-(\d{1,2})(?:[T ]+(\d{1,2}):(\d{2}))?/.exec(s))) {
+      y = +m[1]; mo = +m[2]; d = +m[3]; if (m[4] != null) { h = +m[4]; mi = +m[5]; }
+    } else if ((m = /^(\d{1,2})[\/.](\d{1,2})[\/.](\d{4})(?:[ ,T]+(\d{1,2}):(\d{2}))?/.exec(s))) {
+      var a = +m[1], b = +m[2]; y = +m[3];
+      if (b > 12 && a <= 12) { mo = a; d = b; } else { d = a; mo = b; } // day first, like in French
+      if (m[4] != null) { h = +m[4]; mi = +m[5]; }
+    } else return null;
+    if (mo < 1 || mo > 12 || d < 1 || d > 31 || (h != null && (h > 23 || mi > 59))) return null;
+    return { y: y, mo: mo, d: d, h: h, mi: mi };
+  }
+
+  // Finds the date row, returns it and the rows without it.
+  function extractWhen(rows) {
+    var when = null, rest = [];
+    rows.forEach(function (r) {
+      var hit = false;
+      for (var i = 0; i < r.length && !hit; i++) {
+        if (!WHEN_LABEL.test(String(r[i]))) continue;
+        hit = true;
+        // the date can be in the same cell ("Dernière mise à jour : 2026-11-28 14:05") or in the next cells
+        var inline = parseWhen(String(r[i]).replace(WHEN_LABEL, "").replace(/^[\s:–-]+/, ""));
+        if (inline) when = inline;
+        for (var j = i + 1; j < r.length && !when; j++) when = parseWhen(r[j]);
+      }
+      if (!hit) rest.push(r);
+    });
+    return { when: when, rows: rest };
+  }
+
+  function two(n) { return n < 10 ? "0" + n : String(n); }
+
+  function formatWhen(w) {
+    var day = df.format(new Date(Date.UTC(w.y, w.mo - 1, w.d, 12)));
+    return "Dernière modification : " + day + (w.h != null ? " à " + two(w.h) + ":" + two(w.mi) : "");
+  }
+
   // Replace the JSON scores with the ones found in the published Google Sheet.
   // The sheet layout is forgiving: blank rows/columns are fine, the family column
   // is found by its names, the header row is the row just above the first family,
   // and a criterion column can be titled with its id, label or any of its "aliases".
   function applySheet(data, csv) {
-    var rows = parseCsv(csv);
+    var parsed = extractWhen(parseCsv(csv));
+    var rows = parsed.rows;
     var known = {};
     data.patrols.forEach(function (p) { known[norm(p.name)] = p; });
 
@@ -86,7 +131,8 @@
       return Object.assign({}, k || {}, { name: k ? k.name : String(r[nameCol]).trim(), scores: scores });
     });
     if (patrols.length) data.patrols = patrols;
-    data.updated = null;
+    data.updated = null;       // the JSON date no longer applies: the sheet is the source
+    data.lastChange = parsed.when;
     return data;
   }
 
@@ -252,9 +298,8 @@
     });
 
     var updated = document.getElementById("updated");
-    updated.textContent = data.updated
-      ? "Mis à jour le " + df.format(new Date(data.updated + "T12:00:00"))
-      : "En direct depuis la feuille de calcul · " + tf.format(new Date());
+    var when = data.lastChange || (data.updated ? parseWhen(data.updated) : null);
+    updated.textContent = when ? formatWhen(when) : "";
   }
 
   function renderCriteria(data) {
