@@ -1,11 +1,11 @@
-/* Clearer numerals: Pixelify Sans digits are easy to mix up (5/S, 2/Z, 6/8).
+/* Clearer, lighter numerals: Pixelify Sans digits are easy to mix up (5/S, 2/Z, 6/8).
    This font only contains 0-9, so every other character still uses Pixelify Sans.
-   Jersey 10, SIL Open Font License 1.1. */
+   VT323, SIL Open Font License 1.1. */
 @font-face {
   font-family: "PxDigits";
   src: url("fonts/digits.woff2") format("woff2");
   unicode-range: U+30-39;
-  size-adjust: 118%;
+  size-adjust: 122%; /* VT323 digits are drawn smaller than Pixelify Sans letters */
   font-display: swap;
 }
 
@@ -21,7 +21,7 @@
   --gold: #e0a526;
   --gold-light: #ffd86b;
   --px: 4px; /* one "pixel" of the UI */
-  /* digits come from "PxDigits" (Jersey 10), everything else from Pixelify Sans */
+  /* digits come from "PxDigits" (VT323), everything else from Pixelify Sans */
   --font: "PxDigits", "Pixelify Sans", ui-monospace, "Courier New", monospace;
 }
 
@@ -83,7 +83,7 @@ body {
   padding-right: max(16px, env(safe-area-inset-right));
 }
 
-h1, h2, h3 { text-wrap: balance; font-weight: 700; }
+h1, h2, h3 { text-wrap: balance; font-weight: 400; }
 
 /* ── Hanging sign ─────────────────────────── */
 .hero {
@@ -177,7 +177,7 @@ h1 {
   margin: 0 auto;
   image-rendering: pixelated;
 }
-.throne-state { margin: 0.75rem 0 0; font-size: 1.35rem; font-weight: 700; }
+.throne-state { margin: 0.75rem 0 0; font-size: 1.35rem; font-weight: 400; }
 .throne-rule { margin: 0.25rem 0 0; color: var(--ink-soft); font-size: 0.95rem; text-wrap: pretty; }
 
 /* ── Panels ───────────────────────────────── */
@@ -214,14 +214,14 @@ h1 {
   padding: 0.9rem 1rem 1rem;
   min-width: 0;
 }
-.rank-num { grid-area: num; margin: 0; font-size: 2rem; font-weight: 700; line-height: 1; text-align: center; color: var(--ink-soft); }
+.rank-num { grid-area: num; margin: 0; font-size: 2rem; font-weight: 400; line-height: 1; text-align: center; color: var(--ink-soft); }
 .rank:first-child .rank-num { color: #a8741a; }
 .crest { grid-area: crest; width: 48px; height: 56px; image-rendering: pixelated; }
 .crest-img { grid-area: crest; width: 48px; height: 48px; object-fit: cover; border: var(--px) solid var(--ink); }
 .rank-name { grid-area: name; min-width: 0; }
 .rank-name h3 { margin: 0; font-size: 1.5rem; line-height: 1.1; overflow-wrap: anywhere; }
 .rank-name p { margin: 0.1rem 0 0; color: var(--ink-soft); font-size: 0.9rem; }
-.rank-total { grid-area: total; margin: 0; text-align: right; font-size: 1.75rem; font-weight: 700; line-height: 1; font-variant-numeric: tabular-nums; }
+.rank-total { grid-area: total; margin: 0; text-align: right; font-size: 1.75rem; font-weight: 400; line-height: 1; font-variant-numeric: tabular-nums; }
 .rank-total small { display: block; font-size: 0.8rem; font-weight: 400; color: var(--ink-soft); margin-top: 0.2rem; }
 
 .stats {
@@ -236,7 +236,7 @@ h1 {
 .stat-row { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 0.5rem; font-size: 0.9rem; }
 /* labels break between words only; if the value does not fit it drops to the next line */
 .stat-row > span:first-child { min-width: 0; overflow-wrap: break-word; }
-.stat-row > span:last-child { margin-left: auto; white-space: nowrap; font-variant-numeric: tabular-nums; font-weight: 600; }
+.stat-row > span:last-child { margin-left: auto; white-space: nowrap; font-variant-numeric: tabular-nums; font-weight: 400; }
 .stat.locked { color: var(--ink-soft); }
 
 /* RPG-style segmented bar */
@@ -277,7 +277,7 @@ h1 {
   border: var(--px) solid var(--ink);
   padding: 0.6rem 0.9rem;
 }
-.quest-name { font-weight: 700; min-width: 0; overflow-wrap: anywhere; }
+.quest-name { font-weight: 400; min-width: 0; overflow-wrap: anywhere; }
 .quest-hint { color: var(--ink-soft); text-align: right; }
 .quest.locked { background: transparent; border-style: dashed; color: var(--ink-soft); }
 
@@ -292,7 +292,7 @@ h1 {
   margin: 1.75rem var(--px) var(--px);
 }
 .dialog p { margin: 0 0 0.9rem; text-wrap: pretty; }
-.dialog strong { color: var(--gold-light); font-weight: 600; }
+.dialog strong { color: var(--gold-light); font-weight: 400; }
 .dialog .dialog-name {
   position: absolute;
   top: -1.1rem;
@@ -302,7 +302,7 @@ h1 {
   color: var(--ink);
   border: var(--px) solid var(--ink);
   padding: 0 0.6rem;
-  font-weight: 700;
+  font-weight: 400;
 }
 .dialog .dialog-more { margin: 0; color: var(--gold-light); }
 .blink { display: inline-block; animation: blink 1s steps(1, end) 6; }
