@@ -13,5 +13,5 @@
 // MAINTENANCE: false -> the real site is shown. This is the only line to change.
 window.PHENIX_CONFIG = {
   MAINTENANCE: false,
-  SHEET_CSV_URL: "https://docs.google.com/spreadsheets/d/e/2PACX-1vSD6tptKOhuJO5oUHgJJbymDGy5cfYD1EtD81MA3H15zadHV5sVawHeY4-f_P-w_w/pub?gid=232632100&single=true&output=csv"
+  SHEET_CSV_URL: "https://docs.google.com/spreadsheets/d/e/2PACX-1vTrPsLgMY__yj6dDqkZMyuZ7m9KFdClTMibqtYaYvtFObcAd9KPB77_Wuz7Hfwsy5UZK3XKZItv1SvE/pub?gid=232632100&single=true&output=csv"
 };
