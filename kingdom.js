@@ -354,7 +354,12 @@
       });
     }
 
-    draw(0);
+    // The sky's clock: a random point in time on the first paint (so each visit
+    // starts differently), and the same clock carried over on a repaint (so the
+    // clouds and birds keep drifting when the family colours arrive).
+    var t0 = typeof canvas._phenixT === "number" ? canvas._phenixT : Math.random() * 300;
+    canvas._phenixT = t0;
+    draw(t0);
     if (reduce) return;
 
     var start = null, last = 0, raf = 0;
@@ -363,7 +368,8 @@
       if (start === null) start = now;
       if (now - last < 80) return; // ~12 frames per second is plenty for pixel art
       last = now;
-      draw((now - start) / 1000);
+      canvas._phenixT = t0 + (now - start) / 1000;
+      draw(canvas._phenixT);
     }
     raf = requestAnimationFrame(frame);
     canvas._phenixStop = function () { cancelAnimationFrame(raf); canvas._phenixStop = null; };
