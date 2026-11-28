@@ -96,31 +96,44 @@
 
     use(sceneCtx);
 
-    // Far mountains: a few big peaks of different heights and steepness, with
-    // jagged ridges, shaded facets and snowcaps. They run down towards the castle.
-    var peaks = [[8, 52, 0.8], [70, 24, 0.95], [138, 50, 0.72], [190, 60, 0.7], [248, 44, 0.85], [304, 20, 0.9], [372, 46, 1.0]];
-    function ridge(xx) {
-      var best = 140, side = 0, which = 0;
-      peaks.forEach(function (pk, n) {
-        var jag = Math.round(1.6 * Math.sin(xx * 0.55 + n * 2.1) + 1.1 * Math.sin(xx * 1.3 + n));
-        var yy = pk[1] + Math.abs(xx - pk[0]) * pk[2] + jag;
-        if (yy < best) { best = yy; side = xx < pk[0] ? -1 : 1; which = n; }
-      });
-      return [best, side, which];
-    }
-    for (x = 0; x < W; x++) {
-      var r0 = ridge(x), top = Math.round(r0[0]);
-      var lit = r0[1] < 0;
-      rect(x, top, 1, 140 - top, lit ? "#9ab0d0" : "#7f96bb");
-      // rocky facets: darker streaks following the slope
-      for (y = top + 4; y < 128; y++) {
-        if (Math.sin(x * 0.33 + y * 0.09 * r0[1] + r0[2] * 3) > 0.82) px(x, y, lit ? "#8aa1c4" : "#6f86ac");
+    // Far mountains: hand-placed, uneven ridgelines with fractal roughness.
+    var mr = rng(99);
+    function noiseTab(step) { var t = [], n = Math.ceil(W / step) + 2; for (var i = 0; i < n; i++) t.push(mr()); return function (xx) { var f = xx / step, i0 = Math.floor(f), u = f - i0; u = u * u * (3 - 2 * u); return t[i0] * (1 - u) + t[i0 + 1] * u - 0.5; }; }
+    var n1 = noiseTab(23), n2 = noiseTab(9), n3 = noiseTab(3.5);
+    function profile(pts, rough) {
+      var h = [];
+      for (var xx = 0; xx < W; xx++) {
+        var k = 0; while (k < pts.length - 2 && pts[k + 1][0] < xx) k++;
+        var p = pts[k], q = pts[k + 1], u = Math.max(0, Math.min(1, (xx - p[0]) / (q[0] - p[0])));
+        var base = p[1] + (q[1] - p[1]) * u;
+        h.push(Math.round(base + rough * (n1(xx) * 1.2 + n2(xx) * 0.9 + n3(xx) * 0.5)));
       }
-      var snowLine = 52 + Math.round(3 * Math.sin(x * 0.9) + 2 * Math.sin(x * 0.23 + r0[2]));
-      if (top < snowLine) rect(x, top, 1, snowLine - top, lit ? "#f4f7fb" : "#cfdaea");
-      // soft fade towards the valley
-      for (y = 108; y < 140; y += 2) if ((x + y) % 4 === 0) px(x, y, "#a9bdd9");
+      return h;
     }
+    function paintRange(h, o) {
+      for (var xx = 0; xx < W; xx++) {
+        var top = h[xx], sl = (h[Math.max(0, xx - 3)] - h[Math.min(W - 1, xx + 3)]);
+        var sg = sl > 0 ? 1 : -1; // ridge rising to the right => left side faces light? (sl<0)
+        rect(xx, top, 1, o.bottom - top, o.base);
+        for (var yy = top; yy < o.bottom; yy++) {
+          // follow the slope diagonally downward so creases run from the peaks
+          var xs = Math.max(1, Math.min(W - 2, Math.round(xx + (yy - top) * 0.45 * (sl > 0 ? -1 : 1) + n2(yy * 2.3 + xx * 0.4) * 9 + n3(yy * 3) * 4)));
+          var ss = h[Math.max(0, xs - 5)] - h[Math.min(W - 1, xs + 5)] + 26 * n1(xs * 0.5 + yy * 1.3) + 8 * n2(xs + yy * 2.2);
+          var lit = ss < 0;
+          var c = lit ? o.lit : o.dark;
+          if ((yy - top) % 5 === 0 && n3(xx + yy) > 0.1) c = lit ? o.facetLit : o.facetDark;
+          if (c !== o.base) px(xx, yy, c);
+        }
+        var sn = o.snow + Math.round(4 * n2(xx + 50) + 3 * n3(xx));
+        for (var ys = top; ys < sn; ys++) {
+          var steep = (h[Math.max(0, xx - 2)] - h[Math.min(W - 1, xx + 2)]) < 0;
+          px(xx, ys, (ys - top) % 7 === 6 && n3(xx) > 0 ? (steep ? "#dfe8f3" : "#b9c8dd") : (steep ? "#f4f7fb" : "#cfdaea"));
+        }
+        for (var yv = 108; yv < o.bottom; yv += 2) if ((xx + yv) % 4 === 0) px(xx, yv, "#a9bdd9");
+      }
+    }
+    var near = { base: "#8aa1c4", lit: "#9ab0d0", dark: "#7a91b6", facetLit: "#8aa1c4", facetDark: "#6a82a9", bottom: 140, snow: 50 };
+    paintRange(profile([[0,96],[34,80],[62,66],[88,72],[120,90],[168,98],[222,76],[262,44],[290,14],[304,6],[314,26],[326,22],[344,52],[372,74],[400,86]], 5), near);
 
     // Rolling hills (mid)
     var b1 = rand() * 6, b2 = rand() * 6;
