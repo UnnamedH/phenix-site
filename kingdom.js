@@ -62,6 +62,14 @@
     var slip = rng(41); // the deliberate imperfections
     var x, y;
     var flags = [];
+    var solids = []; // [x, y, w, h] boxes that ground detail must stay out of
+    function free(x, y) {
+      for (var n = 0; n < solids.length; n++) {
+        var b = solids[n];
+        if (x >= b[0] && x < b[0] + b[2] && y >= b[1] && y < b[1] + b[3]) return false;
+      }
+      return true;
+    }
     var clouds = [];
     flagColors = (flagColors || []).map(function (c) { return Array.isArray(c) ? c : [c, "#ffd24a"]; });
 
@@ -246,7 +254,8 @@
 
     // ── Village houses ──
     function house(x0, baseY, w, h, roofC, lean) {
-      lean = lean || 0;
+      lean = 0;
+      solids.push([x0 - 3, baseY - h - Math.round(w * 0.55) - 6, w + 7, h + Math.round(w * 0.55) + 9]);
       var wall = "#efdcb5", timber = "#7a5236";
       rect(x0 - 1, baseY - h - 1, w + 2, h + 2, "#4a3322");
       rect(x0, baseY - h, w, h, wall);
@@ -268,13 +277,12 @@
       rect(x0 - 2, baseY - h - 1, w + 4, 1, roofC[2]);
       // chimney
       rect(x0 + w - 6 + lean, baseY - h - rh + 1, 3, 4, "#8a5a3a");
-      if (lean) px(x0 + w - 5 + lean * 2, baseY - h - rh, "#8a5a3a"); // crooked chimney
       // shadow on the right half
       rect(x0 + Math.floor(w / 2) + 1, baseY - h + 1, Math.floor(w / 2) - 1, h - 2, "rgba(90,60,30,0.12)");
     }
     var roofA = ["#c0543f", "#a8432f", "#7f3122"], roofB = ["#8a6a4a", "#76583b", "#5a422b"], roofC = ["#4f78b8", "#3f66a3", "#2e4d80"];
-    house(52, 176, 20, 12, roofA); house(86, 184, 18, 11, roofB, 1); house(28, 196, 22, 13, roofC);
-    house(300, 178, 20, 12, roofB); house(332, 188, 22, 13, roofA, -1); house(270, 196, 18, 11, roofC);
+    house(52, 176, 20, 12, roofA); house(86, 184, 18, 11, roofB); house(28, 196, 22, 13, roofC);
+    house(300, 178, 20, 12, roofB); house(332, 188, 22, 13, roofA); house(270, 196, 18, 11, roofC);
 
     // ── Trees ──
     function tree(cx, baseY, r) {
@@ -282,6 +290,7 @@
       px(cx + 1, baseY - r, "#7a5236");
       var cy = baseY - r - Math.round(r * 0.6);
       var jx = Math.round((slip() - 0.5) * 3); // canopy sits a pixel or two off the trunk
+      solids.push([cx - r - 2, baseY - 2 * r - Math.round(r * 0.6) - 2, 2 * r + 5, 2 * r + Math.round(r * 0.6) + 4]);
       disc(cx + jx, cy, r, "#2f6a33");
       disc(cx + jx - 1, cy - 1, r - 1, "#3e8a3d");
       disc(cx + jx - Math.round(r / 3), cy - Math.round(r / 3), Math.max(1, Math.round(r / 2)), "#5aa84b");
@@ -298,7 +307,7 @@
       x = Math.floor(rand() * W);
       y = Math.floor(150 + rand() * (H - 150));
       var ground = Math.round(castleHill(x));
-      if (y < ground + 4) continue;
+      if (y < ground + 4 || !free(x, y)) continue;
       if (rand() < 0.75) {
         px(x, y, "#4f8f3c"); px(x - 1, y + 1, "#4f8f3c"); px(x + 1, y + 1, "#4f8f3c");
       } else {
@@ -313,14 +322,39 @@
       if (gy < Math.round(castleHill(gx)) + 6) continue;
       for (var k = 0, nk = 6 + Math.floor(slip() * 8); k < nk; k++) {
         var tx = gx + Math.floor((slip() - 0.5) * 14), ty = gy + Math.floor((slip() - 0.5) * 6);
+        if (!free(tx, ty)) continue;
         px(tx, ty, "#4f8f3c"); px(tx - 1, ty + 1, "#4f8f3c"); px(tx + 1, ty + 1, "#4f8f3c");
       }
     }
     for (i = 0; i < 8; i++) {
       var bx = Math.floor(slip() * W), by = Math.floor(165 + slip() * (H - 175));
-      if (by < Math.round(castleHill(bx)) + 6) continue;
+      if (by < Math.round(castleHill(bx)) + 6 || !free(bx, by) || !free(bx + 5, by)) continue;
       rect(bx, by, 3 + Math.floor(slip() * 4), 1 + Math.floor(slip() * 2), slip() < 0.5 ? "#8bbd5f" : "#a89a63");
     }
+
+    // The ground between the houses is never even: speckled grass, loose pebbles
+    // and worn footpaths from every door towards the main road.
+    for (i = 0; i < 620; i++) {
+      var nx = Math.floor(slip() * W), ny = Math.floor(152 + slip() * (H - 152));
+      if (ny < Math.round(castleHill(nx)) + 5 || !free(nx, ny)) continue;
+      px(nx, ny, slip() < 0.55 ? "#5f9f45" : "#8cc668");
+    }
+    for (i = 0; i < 30; i++) {
+      var qx = Math.floor(slip() * W), qy = Math.floor(160 + slip() * (H - 168));
+      if (qy < Math.round(castleHill(qx)) + 6 || !free(qx, qy) || !free(qx + 3, qy)) continue;
+      rect(qx, qy, 2, 1, "#a39b8c"); px(qx + 1, qy + 1, "#7d776b"); if (slip() < 0.4) px(qx + 3, qy, "#bdb5a5");
+    }
+    [[52, 176], [86, 184], [28, 196], [300, 178], [332, 188], [270, 196]].forEach(function (hs) {
+      var sx = hs[0] + 4, sy = hs[1] + 3, tt = (sy - 131) / (H - 131);
+      var tx = 200 + Math.sin(tt * 3.2) * 26 * tt, steps = Math.max(4, Math.round(Math.abs(tx - sx) / 5));
+      for (var n = 1; n < steps; n++) {
+        var f = n / steps;
+        var sxp = Math.round(sx + (tx - sx) * f + (slip() - 0.5) * 3), syp = Math.round(sy + Math.sin(f * 3) * 2 + (slip() - 0.5) * 3);
+        if (!free(sxp, syp)) continue;
+        rect(sxp, syp, 2 + (slip() < 0.4 ? 1 : 0), 1 + (slip() < 0.3 ? 1 : 0), slip() < 0.5 ? "#d8c08a" : "#c7ad74");
+        if (slip() < 0.5) px(sxp + 1, syp + 1, "#b99d64");
+      }
+    });
 
     // ── Animation ──
     var halo = tools(out);

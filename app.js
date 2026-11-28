@@ -322,6 +322,7 @@
     renderThrone(list, data);
     renderRanks(list, data);
     renderCriteria(data);
+    if (window.PhenixHand) window.PhenixHand.apply();
   }
 
   function showError() {
