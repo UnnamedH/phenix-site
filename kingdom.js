@@ -96,21 +96,27 @@
 
     use(sceneCtx);
 
-    // Far mountains: overlapping triangular peaks, lit from the left, with snowcaps.
-    var peaks = [[10, 70], [62, 58], [110, 76], [150, 62], [196, 74], [250, 60], [300, 72], [345, 56], [395, 68]];
+    // Far mountains: a few big peaks of different heights and steepness, with
+    // jagged ridges, shaded facets and snowcaps. They run down towards the castle.
+    var peaks = [[8, 52, 0.8], [70, 24, 0.95], [138, 50, 0.72], [190, 60, 0.7], [248, 44, 0.85], [304, 20, 0.9], [372, 46, 1.0]];
     function ridge(xx) {
-      var best = 140, side = 0;
-      peaks.forEach(function (pk) {
-        var yy = pk[1] + Math.abs(xx - pk[0]) * 0.85;
-        if (yy < best) { best = yy; side = xx < pk[0] ? -1 : 1; }
+      var best = 140, side = 0, which = 0;
+      peaks.forEach(function (pk, n) {
+        var jag = Math.round(1.6 * Math.sin(xx * 0.55 + n * 2.1) + 1.1 * Math.sin(xx * 1.3 + n));
+        var yy = pk[1] + Math.abs(xx - pk[0]) * pk[2] + jag;
+        if (yy < best) { best = yy; side = xx < pk[0] ? -1 : 1; which = n; }
       });
-      return [best, side];
+      return [best, side, which];
     }
     for (x = 0; x < W; x++) {
       var r0 = ridge(x), top = Math.round(r0[0]);
       var lit = r0[1] < 0;
       rect(x, top, 1, 140 - top, lit ? "#9ab0d0" : "#7f96bb");
-      var snowLine = 74 + Math.round(3 * Math.sin(x * 0.9));
+      // rocky facets: darker streaks following the slope
+      for (y = top + 4; y < 128; y++) {
+        if (Math.sin(x * 0.33 + y * 0.09 * r0[1] + r0[2] * 3) > 0.82) px(x, y, lit ? "#8aa1c4" : "#6f86ac");
+      }
+      var snowLine = 52 + Math.round(3 * Math.sin(x * 0.9) + 2 * Math.sin(x * 0.23 + r0[2]));
       if (top < snowLine) rect(x, top, 1, snowLine - top, lit ? "#f4f7fb" : "#cfdaea");
       // soft fade towards the valley
       for (y = 108; y < 140; y += 2) if ((x + y) % 4 === 0) px(x, y, "#a9bdd9");
