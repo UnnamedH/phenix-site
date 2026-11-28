@@ -59,6 +59,7 @@
     function use(g) { var T = tools(g); rect = T.rect; px = T.px; disc = T.disc; }
     use(skyCtx);
     var rand = rng(7);
+    var slip = rng(41); // the deliberate imperfections
     var x, y;
     var flags = [];
     var clouds = [];
@@ -148,6 +149,14 @@
       }
       rect(x0, y0, 1, h, stoneLight);
       rect(x0 + Math.round(w * 0.68), y0, Math.round(w * 0.32), h, "rgba(80,70,60,0.18)");
+      // weathering: a few stones are off-colour, and some walls have a crack
+      for (var q = 0, nq = Math.max(2, Math.round(w * h / 90)); q < nq; q++) {
+        rect(x0 + 1 + Math.floor(slip() * (w - 3)), y0 + 1 + Math.floor(slip() * (h - 3)), 2, 2, slip() < 0.5 ? "#c4bcad" : "#ddd6c8");
+      }
+      if (h > 20 && slip() < 0.65) {
+        var kx = x0 + 2 + Math.floor(slip() * (w - 5)), ky = y0 + 4 + Math.floor(slip() * (h - 12));
+        px(kx, ky, outline); px(kx + 1, ky + 1, outline); px(kx + 1, ky + 2, outline); px(kx + 2, ky + 3, outline);
+      }
     }
     function crenels(x0, y0, w) {
       for (var xx = x0; xx < x0 + w - 1; xx += 4) {
@@ -162,7 +171,7 @@
       px(x0 - 1, y0, "rgba(0,0,0,0)");
       px(x0 + 1, y0 + 1, "#47406a");
     }
-    function roof(cx, baseY, w, color, light, dark, flag) {
+    function roof(cx, baseY, w, color, light, dark, flag, kink) {
       var h = Math.round(w * 1.35);
       for (var r = 0; r < h; r++) {
         var half = Math.max(0, Math.round((w / 2 + 1) * (r / h)));
@@ -174,28 +183,35 @@
       }
       // flag
       var fy = baseY - h - 9;
-      rect(cx, fy, 1, 9, "#5d4a36");
+      if (kink) { // a pole that is not quite straight
+        rect(cx, fy + 4, 1, 5, "#5d4a36");
+        rect(cx + 1, fy, 1, 4, "#5d4a36");
+        px(cx, fy + 3, "#5d4a36");
+      } else {
+        rect(cx, fy, 1, 9, "#5d4a36");
+      }
       if (flag) {
         var pair = Array.isArray(flag) ? flag : [flag, flag];
-        flags.push({ x: cx + 1, y: fy + SKY, c: pair[0], c2: pair[1] });
+        flags.push({ x: cx + 1 + (kink ? 1 : 0), y: fy + SKY, c: pair[0], c2: pair[1] });
       }
     }
-    function tower(cx, topY, baseY, w, roofCol, flag) {
+    function tower(cx, topY, baseY, w, roofCol, flag, wonky) {
+      wonky = wonky || {};
       bricks(cx - Math.floor(w / 2), topY, w, baseY - topY);
-      windowArch(cx - 1, topY + 6, 5);
-      roof(cx, topY, w + 2, roofCol[0], roofCol[1], roofCol[2], flag);
+      windowArch(cx - 1 + (wonky.x || 0), topY + 6 + (wonky.y || 0), 5);
+      roof(cx, topY, w + 2, roofCol[0], roofCol[1], roofCol[2], flag, wonky.kink);
     }
 
     var blueRoof = ["#3f63b5", "#5a80d0", "#2d4a8c"];
     var redRoof = ["#b4483a", "#d0604f", "#86332a"];
 
     // back towers of the keep
-    tower(178, 70, 112, 11, blueRoof, flagColors[1]);
-    tower(222, 70, 112, 11, blueRoof, flagColors[2]);
+    tower(178, 70, 112, 11, blueRoof, flagColors[1], { y: 1 });
+    tower(222, 70, 112, 11, blueRoof, flagColors[2], { kink: true });
     // keep
     bricks(184, 82, 33, 40);
     crenels(184, 82, 33);
-    windowArch(191, 90, 7); windowArch(199, 88, 9); windowArch(207, 90, 7);
+    windowArch(191, 90, 7); windowArch(199, 88, 9); windowArch(208, 91, 7); // the last one sits a bit low
     roof(200, 70, 12, redRoof[0], redRoof[1], redRoof[2], "#ffd24a");
     bricks(195, 70, 11, 12);
     // outer wall
@@ -203,7 +219,7 @@
     crenels(150, 106, 101);
     // outer towers
     tower(148, 96, 132, 15, redRoof, flagColors[0]);
-    tower(252, 96, 132, 15, redRoof, flagColors[3]);
+    tower(252, 96, 132, 15, redRoof, flagColors[3], { x: 1, y: -1 });
     // gate
     rect(192, 113, 17, 18, outline);
     rect(193, 116, 15, 15, "#6e4a2c");
@@ -229,7 +245,8 @@
     }
 
     // ── Village houses ──
-    function house(x0, baseY, w, h, roofC) {
+    function house(x0, baseY, w, h, roofC, lean) {
+      lean = lean || 0;
       var wall = "#efdcb5", timber = "#7a5236";
       rect(x0 - 1, baseY - h - 1, w + 2, h + 2, "#4a3322");
       rect(x0, baseY - h, w, h, wall);
@@ -245,28 +262,30 @@
       for (var r = 0; r < rh; r++) {
         var inset = Math.round((rh - r) * (w / 2 + 2) / rh);
         var yy = baseY - h - rh + r;
-        rect(x0 - 2 + inset, yy, w + 4 - inset * 2, 1, r % 2 ? roofC[0] : roofC[1]);
-        px(x0 - 2 + inset, yy, "#4a3322"); px(x0 + w + 1 - inset, yy, "#4a3322");
+        rect(x0 - 2 + inset + lean, yy, w + 4 - inset * 2, 1, r % 2 ? roofC[0] : roofC[1]);
+        px(x0 - 2 + inset + lean, yy, "#4a3322"); px(x0 + w + 1 - inset + lean, yy, "#4a3322");
       }
       rect(x0 - 2, baseY - h - 1, w + 4, 1, roofC[2]);
       // chimney
-      rect(x0 + w - 6, baseY - h - rh + 1, 3, 4, "#8a5a3a");
+      rect(x0 + w - 6 + lean, baseY - h - rh + 1, 3, 4, "#8a5a3a");
+      if (lean) px(x0 + w - 5 + lean * 2, baseY - h - rh, "#8a5a3a"); // crooked chimney
       // shadow on the right half
       rect(x0 + Math.floor(w / 2) + 1, baseY - h + 1, Math.floor(w / 2) - 1, h - 2, "rgba(90,60,30,0.12)");
     }
     var roofA = ["#c0543f", "#a8432f", "#7f3122"], roofB = ["#8a6a4a", "#76583b", "#5a422b"], roofC = ["#4f78b8", "#3f66a3", "#2e4d80"];
-    house(52, 176, 20, 12, roofA); house(86, 184, 18, 11, roofB); house(28, 196, 22, 13, roofC);
-    house(300, 178, 20, 12, roofB); house(332, 188, 22, 13, roofA); house(270, 196, 18, 11, roofC);
+    house(52, 176, 20, 12, roofA); house(86, 184, 18, 11, roofB, 1); house(28, 196, 22, 13, roofC);
+    house(300, 178, 20, 12, roofB); house(332, 188, 22, 13, roofA, -1); house(270, 196, 18, 11, roofC);
 
     // ── Trees ──
     function tree(cx, baseY, r) {
       rect(cx - 1, baseY - r, 3, r + 1, "#5b3e26");
       px(cx + 1, baseY - r, "#7a5236");
       var cy = baseY - r - Math.round(r * 0.6);
-      disc(cx, cy, r, "#2f6a33");
-      disc(cx - 1, cy - 1, r - 1, "#3e8a3d");
-      disc(cx - Math.round(r / 3), cy - Math.round(r / 3), Math.max(1, Math.round(r / 2)), "#5aa84b");
-      px(cx - Math.round(r / 2), cy - Math.round(r / 2), "#86c766");
+      var jx = Math.round((slip() - 0.5) * 3); // canopy sits a pixel or two off the trunk
+      disc(cx + jx, cy, r, "#2f6a33");
+      disc(cx + jx - 1, cy - 1, r - 1, "#3e8a3d");
+      disc(cx + jx - Math.round(r / 3), cy - Math.round(r / 3), Math.max(1, Math.round(r / 2)), "#5aa84b");
+      px(cx + jx - Math.round(r / 2), cy - Math.round(r / 2), "#86c766");
       rect(cx - r + 1, baseY, r * 2 - 1, 1, "rgba(30,60,20,0.25)");
     }
     var trees = [[14, 150, 6], [34, 148, 5], [118, 150, 6], [132, 146, 4], [268, 150, 5], [286, 146, 6], [372, 150, 6], [390, 146, 5],
@@ -288,8 +307,45 @@
       }
     }
 
+    // uneven grass: thick clumps here, bare or sun-bleached patches there
+    for (i = 0; i < 16; i++) {
+      var gx = Math.floor(slip() * W), gy = Math.floor(158 + slip() * (H - 168));
+      if (gy < Math.round(castleHill(gx)) + 6) continue;
+      for (var k = 0, nk = 6 + Math.floor(slip() * 8); k < nk; k++) {
+        var tx = gx + Math.floor((slip() - 0.5) * 14), ty = gy + Math.floor((slip() - 0.5) * 6);
+        px(tx, ty, "#4f8f3c"); px(tx - 1, ty + 1, "#4f8f3c"); px(tx + 1, ty + 1, "#4f8f3c");
+      }
+    }
+    for (i = 0; i < 8; i++) {
+      var bx = Math.floor(slip() * W), by = Math.floor(165 + slip() * (H - 175));
+      if (by < Math.round(castleHill(bx)) + 6) continue;
+      rect(bx, by, 3 + Math.floor(slip() * 4), 1 + Math.floor(slip() * 2), slip() < 0.5 ? "#8bbd5f" : "#a89a63");
+    }
+
     // ── Animation ──
     var halo = tools(out);
+
+    // two birds; the second one is a bit off (one wing tip too long, flaps out of rhythm)
+    var BIRD = {
+      up:   ["k.....k", ".k...k.", "..kkk.."],
+      down: ["..kkk..", ".k...k.", "k.....k"],
+      oddUp:   ["kk....k", ".k...k.", "..kkk.."],
+      oddDown: ["..kkk..", ".kk..k.", "k.....k"]
+    };
+    var birds = [
+      { x0: 60, y: 38, v: 7.5, ph: 0, odd: false },
+      { x0: 250, y: 55, v: 4.6, ph: 1.7, odd: true }
+    ];
+    function drawBird(b, t) {
+      var bx = (((b.x0 + b.v * t) % (W + 16)) + W + 16) % (W + 16) - 8;
+      var by = b.y + SKY + Math.round(Math.sin(t * 1.1 + b.ph) * 3) + (b.odd ? 1 : 0);
+      var flap = Math.sin(t * (b.odd ? 6.1 : 7.4) + Math.sin(t * 0.9 + b.ph) * 2) > 0;
+      var rows = b.odd ? (flap ? BIRD.oddUp : BIRD.oddDown) : (flap ? BIRD.up : BIRD.down);
+      out.fillStyle = "#2e3047";
+      rows.forEach(function (row, j) {
+        for (var i = 0; i < row.length; i++) if (row[i] === "k") out.fillRect(Math.round(bx) + i, by + j, 1, 1);
+      });
+    }
     var reduce = window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches;
 
     function draw(t) {
@@ -312,6 +368,8 @@
         var px0 = ((c.x + c.w + c.v * t) % span + span) % span - c.w;
         out.drawImage(c.c, Math.round(px0), c.y);
       });
+
+      birds.forEach(function (b) { drawBird(b, t); });
 
       out.drawImage(sceneL, 0, 0);
 

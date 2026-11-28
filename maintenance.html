@@ -16,11 +16,21 @@
   <link rel="stylesheet" href="styles.css">
 </head>
 <body class="maint">
+  <svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
+    <defs>
+      <!-- a slightly different wobble for each frame, so no two borders match -->
+      <filter id="wob1" x="-3%" y="-8%" width="106%" height="116%"><feTurbulence type="fractalNoise" baseFrequency="0.018 0.03" numOctaves="2" seed="3" result="n"/><feDisplacementMap in="SourceGraphic" in2="n" scale="5" xChannelSelector="R" yChannelSelector="G"/></filter>
+      <filter id="wob2" x="-3%" y="-8%" width="106%" height="116%"><feTurbulence type="fractalNoise" baseFrequency="0.026 0.02" numOctaves="2" seed="11" result="n"/><feDisplacementMap in="SourceGraphic" in2="n" scale="4" xChannelSelector="G" yChannelSelector="R"/></filter>
+      <filter id="wob3" x="-3%" y="-10%" width="106%" height="120%"><feTurbulence type="fractalNoise" baseFrequency="0.02 0.035" numOctaves="2" seed="21" result="n"/><feDisplacementMap in="SourceGraphic" in2="n" scale="6" xChannelSelector="R" yChannelSelector="G"/></filter>
+      <filter id="wob4" x="-3%" y="-8%" width="106%" height="116%"><feTurbulence type="fractalNoise" baseFrequency="0.03 0.025" numOctaves="2" seed="8" result="n"/><feDisplacementMap in="SourceGraphic" in2="n" scale="4.5" xChannelSelector="G" yChannelSelector="R"/></filter>
+    </defs>
+  </svg>
   <canvas id="kingdom" class="kingdom" aria-hidden="true"></canvas>
   <div class="veil" aria-hidden="true"></div>
 
   <header class="hero">
     <div class="sign">
+      <span class="rope rope-l" aria-hidden="true"></span><span class="rope rope-r" aria-hidden="true"></span>
       <img class="logo" src="images/logo/phenix-mark.svg" width="72" height="72" alt="Troupe Phénix" fetchpriority="high">
       <div class="sign-text">
         <p class="sign-eyebrow"><span>Troupe Phénix</span> · <span>2026–2027</span></p>
@@ -47,6 +57,7 @@
     <p translate="no">Royaume de Phoenixia</p>
   </footer>
 
+  <script src="handmade.js"></script>
   <script src="kingdom.js"></script>
   <script>
     PhenixArt.paintKingdom(document.getElementById("kingdom"), [["#8a5a32", "#f2f1ec"], ["#d83a2e", "#f5c518"], ["#26262c", "#f2f1ec"], ["#2f7fe0", "#f08a24"]]);

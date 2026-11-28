@@ -108,17 +108,6 @@ h1, h2, h3 { text-wrap: balance; font-weight: 400; }
     0 calc(var(--px) * 2) 0 rgba(0, 0, 0, 0.25);
   padding: 1rem 1.75rem 1.1rem;
 }
-/* ropes */
-.sign::before, .sign::after {
-  content: "";
-  position: absolute;
-  top: -2.5rem;
-  width: var(--px);
-  height: 2.5rem;
-  background: repeating-linear-gradient(180deg, #c9a66b 0 6px, #8f6f3f 6px 10px);
-}
-.sign::before { left: 18%; }
-.sign::after { right: 18%; }
 .sign { display: flex; align-items: center; gap: 1rem; text-align: left; }
 .logo {
   flex: none;
@@ -366,4 +355,105 @@ h1 {
 @keyframes building { from { transform: scaleX(0.4); } to { transform: scaleX(0.8); } }
 @media (prefers-reduced-motion: reduce) {
   .build-bar .bar-fill { animation: none; }
+}
+
+/* ═══ Handmade look ═══════════════════════════════════════════════
+   Nothing is perfectly straight here: borders wobble (SVG displacement
+   filters on a background layer, so the text itself stays crisp), paper
+   is torn and tilted, wood grain is uneven and spacing drifts a little. */
+:root {
+  --paper-noise: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220'%3E%3Cfilter id='p'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='2' seed='4'/%3E%3CfeColorMatrix values='0 0 0 0 0.45  0 0 0 0 0.3  0 0 0 0 0.12  0 0 0 0.9 -0.34'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23p)'/%3E%3C/svg%3E");
+  --wood-grain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='420' height='170'%3E%3Cfilter id='g'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.004 0.55' numOctaves='3' seed='9'/%3E%3CfeColorMatrix values='0 0 0 0 0.16  0 0 0 0 0.09  0 0 0 0 0.04  0 0 0 2.4 -1'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23g)'/%3E%3C/svg%3E");
+  --paper:
+    radial-gradient(ellipse 140px 70px at 10% 16%, rgba(150, 100, 45, 0.14), transparent 70%),
+    radial-gradient(ellipse 190px 90px at 90% 84%, rgba(140, 90, 40, 0.16), transparent 70%),
+    radial-gradient(ellipse 110px 55px at 58% 42%, rgba(255, 255, 255, 0.2), transparent 70%),
+    var(--paper-noise), var(--parchment);
+}
+
+/* Each decorated box keeps its text on top and draws its frame on ::before */
+.sign, .throne-card, .panel, .rank, .quest, .dialog, .foot { position: relative; isolation: isolate; }
+
+/* — hanging sign: planks with uneven grain, knots, crooked on its ropes — */
+.sign {
+  background: none; border: 0; box-shadow: none;
+  transform: rotate(-0.5deg);
+}
+.sign::before {
+  content: ""; position: absolute; inset: 0; z-index: -1;
+  background:
+    radial-gradient(ellipse 13px 6px at 17% 54%, rgba(35, 20, 10, 0.55) 0 45%, transparent 60%),
+    radial-gradient(ellipse 9px 4px at 84% 21%, rgba(35, 20, 10, 0.5) 0 45%, transparent 62%),
+    linear-gradient(180deg, transparent 0 31%, rgba(40, 25, 15, 0.6) 31% 34%, transparent 34% 71%, rgba(40, 25, 15, 0.5) 71% 73%, transparent 73%),
+    var(--wood-grain), var(--wood);
+  border: var(--px) solid var(--ink);
+  box-shadow: inset var(--px) var(--px) 0 var(--wood-light), inset calc(var(--px) * -1) calc(var(--px) * -1) 0 var(--wood-dark), 0 calc(var(--px) * 2) 0 rgba(0, 0, 0, 0.25);
+  filter: url(#wob3);
+}
+.rope {
+  position: absolute; top: -2.5rem; width: var(--px); height: 2.5rem;
+  background: repeating-linear-gradient(180deg, #c9a66b 0 6px, #8f6f3f 6px 9px, #b89658 9px 11px);
+}
+.rope-l { left: 17%; }
+.rope-r { right: 21%; top: -2rem; height: 2rem; transform: rotate(1.2deg); }
+
+/* — the throne card: wobbly gold-and-ink frame, a crooked plaque — */
+.throne-card { background: none; border: 0; box-shadow: none; transform: rotate(-0.5deg); }
+.throne-card::before {
+  content: ""; position: absolute; inset: 0; z-index: -1;
+  background: var(--paper);
+  border: var(--px) solid var(--ink);
+  box-shadow: inset 0 0 0 var(--px) var(--gold), inset 0 0 0 calc(var(--px) * 2) var(--ink), 0 calc(var(--px) * 3) 0 rgba(0, 0, 0, 0.3);
+  filter: url(#wob1);
+}
+.plaque { transform: translateX(-50%) rotate(1.8deg); }
+
+/* — parchment panels: torn edges (--tear is set by handmade.js), slightly tilted — */
+.panel { background: none; border: 0; box-shadow: none; transform: rotate(var(--rot, 0deg)); }
+.panel::before, .panel::after { content: ""; position: absolute; z-index: -1; pointer-events: none; clip-path: var(--tear, none); }
+.panel::before { inset: -7px -9px -11px -7px; background: var(--ink); }  /* ink edge, thicker on the lower right like a shadow lip */
+.panel::after  { inset: -4px; background: var(--paper); }
+.panel:nth-of-type(3n+1) { --rot: -0.35deg; margin-right: -4px; }
+.panel:nth-of-type(3n+2) { --rot: 0.28deg; margin-left: 5px; }
+.panel:nth-of-type(3n)   { --rot: -0.12deg; margin-left: -3px; margin-right: 3px; }
+
+/* — rank cards and criteria: hand-drawn borders and uneven spacing — */
+.rank, .quest { background: none; border: 0; box-shadow: none; transform: rotate(var(--rot, 0deg)); }
+.rank::before, .quest::before {
+  content: ""; position: absolute; inset: 0; z-index: -1;
+  background: var(--paper);
+  border: var(--px) solid var(--ink);
+  box-shadow: inset var(--px) var(--px) 0 rgba(255, 255, 255, 0.5), inset calc(var(--px) * -1) calc(var(--px) * -1) 0 rgba(43, 29, 20, 0.15);
+  filter: url(#wob1);
+}
+.rank:nth-child(4n+1), .quest:nth-child(4n+1) { --rot: -0.3deg; margin-right: 6px; }
+.rank:nth-child(4n+2), .quest:nth-child(4n+2) { --rot: 0.25deg; margin-left: 9px; margin-top: 3px; }
+.rank:nth-child(4n+3), .quest:nth-child(4n+3) { --rot: -0.15deg; margin-left: 3px; margin-right: 11px; margin-top: -2px; }
+.rank:nth-child(4n), .quest:nth-child(4n) { --rot: 0.35deg; margin-left: 6px; margin-top: 5px; }
+.rank:nth-child(4n+2)::before, .quest:nth-child(4n+2)::before { filter: url(#wob2); }
+.rank:nth-child(4n+3)::before, .quest:nth-child(4n+3)::before { filter: url(#wob3); }
+.rank:nth-child(4n)::before, .quest:nth-child(4n)::before { filter: url(#wob4); }
+.quest.locked::before { background: none; border-style: dashed; box-shadow: none; }
+
+/* — story dialog: wobbly double border, crooked name tag — */
+.dialog { background: none; border: 0; outline: 0; transform: rotate(0.2deg); }
+.dialog::before {
+  content: ""; position: absolute; inset: 0; z-index: -1;
+  background: #1f2a5c;
+  border: var(--px) solid #fff;
+  box-shadow: 0 0 0 var(--px) var(--ink);
+  filter: url(#wob2);
+}
+.dialog .dialog-name { transform: rotate(-1.4deg); }
+
+/* — footer plank: uneven grain, ragged top edge — */
+.foot { background: none; border: 0; overflow: hidden; }
+.foot::before {
+  content: ""; position: absolute; inset: 0 -10px; z-index: -1;
+  background:
+    radial-gradient(ellipse 12px 5px at 72% 62%, rgba(35, 20, 10, 0.5) 0 45%, transparent 62%),
+    linear-gradient(180deg, transparent 0 46%, rgba(40, 25, 15, 0.55) 46% 50%, transparent 50%),
+    var(--wood-grain), var(--wood);
+  border-top: var(--px) solid var(--ink);
+  filter: url(#wob2);
 }
