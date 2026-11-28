@@ -290,6 +290,28 @@
 
     // ── Animation ──
     var halo = tools(out);
+
+    // two birds; the second one is a bit off (one wing tip too long, flaps out of rhythm)
+    var BIRD = {
+      up:   ["k.....k", ".k...k.", "..kkk.."],
+      down: ["..kkk..", ".k...k.", "k.....k"],
+      oddUp:   ["kk....k", ".k...k.", "..kkk.."],
+      oddDown: ["..kkk..", ".kk..k.", "k.....k"]
+    };
+    var birds = [
+      { x0: 60, y: 38, v: 7.5, ph: 0, odd: false },
+      { x0: 250, y: 55, v: 4.6, ph: 1.7, odd: true }
+    ];
+    function drawBird(b, t) {
+      var bx = (((b.x0 + b.v * t) % (W + 16)) + W + 16) % (W + 16) - 8;
+      var by = b.y + SKY + Math.round(Math.sin(t * 1.1 + b.ph) * 3) + (b.odd ? 1 : 0);
+      var flap = Math.sin(t * (b.odd ? 6.1 : 7.4) + Math.sin(t * 0.9 + b.ph) * 2) > 0;
+      var rows = b.odd ? (flap ? BIRD.oddUp : BIRD.oddDown) : (flap ? BIRD.up : BIRD.down);
+      out.fillStyle = "#2e3047";
+      rows.forEach(function (row, j) {
+        for (var i = 0; i < row.length; i++) if (row[i] === "k") out.fillRect(Math.round(bx) + i, by + j, 1, 1);
+      });
+    }
     var reduce = window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches;
 
     function draw(t) {
@@ -312,6 +334,8 @@
         var px0 = ((c.x + c.w + c.v * t) % span + span) % span - c.w;
         out.drawImage(c.c, Math.round(px0), c.y);
       });
+
+      birds.forEach(function (b) { drawBird(b, t); });
 
       out.drawImage(sceneL, 0, 0);
 
