@@ -5,52 +5,80 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Le Trône de Phoenixia</title>
   <meta name="description" content="Classement des quatre familles qui se disputent le trône de Phoenixia.">
-  <meta name="theme-color" content="#fbfaf7" media="(prefers-color-scheme: light)">
-  <meta name="theme-color" content="#151412" media="(prefers-color-scheme: dark)">
+  <meta name="theme-color" content="#4a8fdc">
   <link rel="icon" href="images/logo/phenix-mark.svg" type="image/svg+xml">
   <link rel="icon" href="images/logo/favicon-32.png" sizes="32x32" type="image/png">
   <link rel="apple-touch-icon" href="images/logo/apple-touch-icon.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="preconnect" href="https://docs.google.com">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Pixelify+Sans:wght@400;600;700&display=swap">
   <link rel="stylesheet" href="styles.css">
+  <script src="config.js"></script>
+  <script>if (window.PHENIX_CONFIG && window.PHENIX_CONFIG.MAINTENANCE) location.replace("maintenance.html");</script>
 </head>
 <body>
   <a class="skip" href="#main">Aller au classement</a>
+  <canvas id="kingdom" class="kingdom" aria-hidden="true"></canvas>
+  <div id="veil" class="veil" aria-hidden="true"></div>
 
-  <header class="wrap">
-    <img class="logo" src="images/logo/phenix-mark.svg" width="96" height="96" alt="Troupe Phénix">
-    <p class="eyebrow">Cadre symbolique 2026–2027</p>
-    <h1><span translate="no">Le Trône de Phoenixia</span></h1>
-    <p class="lede">
-      Le Roi de <span translate="no">Phoenixia</span> est mort sans désigner de successeur.
-      Quatre familles se disputent son trône&nbsp;: <span translate="no">Robustina, Imposina, Virilina</span>
-      et <span translate="no">Diligina</span>. La famille aux meilleures statistiques le prendra.
-    </p>
+  <header class="hero">
+    <div class="sign">
+      <img class="logo" src="images/logo/phenix-mark.svg" width="72" height="72" alt="Troupe Phénix" fetchpriority="high">
+      <div class="sign-text">
+        <p class="sign-eyebrow"><span>Troupe Phénix</span> · <span>2026–2027</span></p>
+        <h1 translate="no">Le Trône de Phoenixia</h1>
+      </div>
+    </div>
   </header>
 
-  <main id="main" class="wrap">
-    <section aria-labelledby="throne-title" class="throne">
-      <h2 id="throne-title">Sur le trône</h2>
-      <div id="throne" aria-live="polite">
-        <p class="muted">Chargement…</p>
+  <main id="main">
+    <section class="throne-wrap" aria-labelledby="throne-title">
+      <div class="throne-card">
+        <h2 id="throne-title" class="plaque">Le Trône</h2>
+        <canvas id="throne-art" class="throne-art" width="48" height="64" role="img" aria-label="Le trône royal"></canvas>
+        <p id="throne" class="throne-state" aria-live="polite">Chargement…</p>
+        <p class="throne-rule">Réservé à la famille qui complétera toutes ses statistiques.</p>
       </div>
     </section>
 
-    <section aria-labelledby="board-title">
-      <h2 id="board-title">Les familles</h2>
-      <ol id="cards" class="cards"></ol>
-      <p id="updated" class="muted small"></p>
-    </section>
+    <div class="wrap">
+      <section class="panel" aria-labelledby="ranks-title">
+        <h2 id="ranks-title">Classement</h2>
+        <ol id="ranks" class="ranks"></ol>
+        <p id="updated" class="updated"></p>
+      </section>
 
-    <section aria-labelledby="criteria-title">
-      <h2 id="criteria-title">Les critères</h2>
-      <ul id="criteria" class="criteria"></ul>
-    </section>
+      <section class="panel" aria-labelledby="criteria-title">
+        <h2 id="criteria-title">Comment gagner des points</h2>
+        <ul id="criteria" class="quests"></ul>
+      </section>
+
+      <section class="panel" aria-labelledby="story-title">
+        <h2 id="story-title">L’histoire</h2>
+        <div class="dialog">
+          <p class="dialog-name">Le héraut du royaume</p>
+          <p>
+            Le Roi de <span translate="no">Phoenixia</span> est mort sans désigner de successeur.
+            Avant de s’éteindre, il avait donné un nom à quatre familles&nbsp;:
+            <span translate="no">Grizzly, Condor, Espadon</span> et <span translate="no">Guepard</span>.
+          </p>
+          <p>
+            Depuis, son trône reste vide. Seule la famille qui complétera toutes ses statistiques,
+            <strong>Town Hall</strong>, <strong>Trophies</strong>, <strong>Esprit</strong> et celles encore secrètes,
+            pourra s’y asseoir.
+          </p>
+          <p class="dialog-more">Une rumeur court au palais… <span class="blink" aria-hidden="true">▼</span></p>
+        </div>
+      </section>
+    </div>
   </main>
 
-  <footer class="wrap muted small">
-    <p>Pour le trône, pour la famille.</p>
+  <footer class="foot">
+    <p translate="no">Royaume de Phoenixia</p>
   </footer>
 
-  <script src="config.js"></script>
+  <script src="kingdom.js"></script>
   <script src="app.js"></script>
 </body>
 </html>

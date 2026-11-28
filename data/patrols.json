@@ -1,6 +1,7 @@
 {
   "updated": "2026-11-26",
   "ranking": "total",
+  "throne": null,
   "criteria": [
     {
       "id": "townhall",
@@ -10,7 +11,8 @@
         "TH",
         "Local",
         "Hôtel de ville"
-      ]
+      ],
+      "max": 100
     },
     {
       "id": "trophies",
@@ -20,7 +22,8 @@
         "Trophy",
         "Progression",
         "Prêt"
-      ]
+      ],
+      "max": 100
     },
     {
       "id": "esprit",
@@ -28,7 +31,8 @@
       "hint": "Noté à chaque réunion",
       "aliases": [
         "Spirit"
-      ]
+      ],
+      "max": 100
     },
     {
       "id": "c4",
@@ -43,40 +47,48 @@
   ],
   "patrols": [
     {
-      "name": "Robustina",
-      "image": "images/robustina.jpg",
+      "name": "Grizzly",
+      "image": "images/grizzly.jpg",
+      "color": "#8a5a32",
       "scores": {
         "townhall": 0,
         "trophies": 0,
         "esprit": 0
-      }
+      },
+      "accent": "#f2f1ec"
     },
     {
-      "name": "Imposina",
-      "image": "images/imposina.jpg",
+      "name": "Condor",
+      "image": "images/condor.jpg",
+      "color": "#d83a2e",
       "scores": {
         "townhall": 0,
         "trophies": 0,
         "esprit": 0
-      }
+      },
+      "accent": "#f5c518"
     },
     {
-      "name": "Virilina",
-      "image": "images/virilina.jpg",
+      "name": "Espadon",
+      "image": "images/espadon.jpg",
+      "color": "#26262c",
       "scores": {
         "townhall": 0,
         "trophies": 0,
         "esprit": 0
-      }
+      },
+      "accent": "#f2f1ec"
     },
     {
-      "name": "Diligina",
-      "image": "images/diligina.jpg",
+      "name": "Guepard",
+      "image": "images/guepard.jpg",
+      "color": "#2f7fe0",
       "scores": {
         "townhall": 0,
         "trophies": 0,
         "esprit": 0
-      }
+      },
+      "accent": "#f08a24"
     }
   ]
 }

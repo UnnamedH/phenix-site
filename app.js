@@ -1,8 +1,9 @@
 (function () {
   "use strict";
 
-  var nf = new Intl.NumberFormat("fr-FR", { maximumFractionDigits: 1 });
+  var nf = new Intl.NumberFormat("fr-FR", { maximumFractionDigits: 2 });
   var df = new Intl.DateTimeFormat("fr-FR", { dateStyle: "long" });
+  var tf = new Intl.DateTimeFormat("fr-FR", { hour: "2-digit", minute: "2-digit" });
 
   function el(tag, attrs, text) {
     var node = document.createElement(tag);
@@ -17,11 +18,6 @@
     if (icon) node.appendChild(el("span", { "aria-hidden": "true" }, icon + " "));
     node.appendChild(document.createTextNode(text));
     return node;
-  }
-
-  // Family names are brand names: keep them out of automatic translation.
-  function nameSpan(name) {
-    return el("span", { translate: "no" }, name);
   }
 
   // Minimal CSV parser (handles quoted fields, commas and newlines inside quotes).
@@ -87,7 +83,7 @@
       var k = known[norm(r[nameCol])];
       var scores = {};
       for (var id in colFor) scores[id] = toNumber(r[colFor[id]]);
-      return { name: k ? k.name : String(r[nameCol]).trim(), image: k && k.image, scores: scores };
+      return Object.assign({}, k || {}, { name: k ? k.name : String(r[nameCol]).trim(), scores: scores });
     });
     if (patrols.length) data.patrols = patrols;
     data.updated = null;
@@ -97,13 +93,18 @@
   function rank(data) {
     var active = data.criteria.filter(function (c) { return !c.locked; });
     var useAverage = data.ranking === "average";
-    var list = (data.patrols || []).filter(function (p) {
+    var list = (data.patrols || []).map(function (p, i) {
+      return p ? Object.assign({ order: i }, p) : p;
+    }).filter(function (p) {
       return p && String(p.name || "").trim();
     }).map(function (p) {
       var sum = active.reduce(function (s, c) { return s + toNumber((p.scores || {})[c.id]); }, 0);
       return {
         name: String(p.name).trim(),
         image: p.image,
+        color: p.color,
+        accent: p.accent,
+        order: p.order,
         scores: p.scores || {},
         value: useAverage && active.length ? sum / active.length : sum
       };
@@ -116,95 +117,113 @@
     return list;
   }
 
-  function renderThrone(list, data) {
-    var box = document.getElementById("throne");
-    box.textContent = "";
-    var card = el("div", { "class": "throne-card" });
-    var top = list[0];
-    var leaders = list.filter(function (p) { return p.rank === 1; });
+  var Art = window.PhenixArt;
 
-    if (!top || top.value === 0) {
-      card.appendChild(el("p", { "class": "throne-name" }, "Le trône est vacant"));
-      card.appendChild(el("p", { "class": "throne-meta" }, "Aucun point n’a encore été attribué. Que la compétition commence."));
-    } else if (leaders.length > 1) {
-      var names = el("p", { "class": "throne-name" });
-      leaders.forEach(function (p, i) {
-        if (i) names.appendChild(document.createTextNode(" & "));
-        names.appendChild(nameSpan(p.name));
-      });
-      card.appendChild(names);
-      card.appendChild(el("p", { "class": "throne-meta" }, "Égalité à " + nf.format(top.value) + " points. Le trône vacille."));
-    } else {
-      var gap = list[1] ? top.value - list[1].value : top.value;
-      card.appendChild(el("p", { "class": "throne-name", translate: "no" }, top.name));
-      var meta = el("p", { "class": "throne-meta" },
-        nf.format(top.value) + " points · " + nf.format(gap) + " d’avance sur ");
-      meta.appendChild(list[1] ? nameSpan(list[1].name) : document.createTextNode("personne"));
-      card.appendChild(meta);
-    }
-    box.appendChild(card);
+  // Every family has two colours: "color" (main) and "accent" (second).
+  function hex(v, fallback) {
+    return /^#[0-9a-f]{3}([0-9a-f]{3})?$/i.test(v || "") ? v : fallback;
+  }
+  function colorOf(p) { return hex(p.color, "#e0a526"); }
+  function accentOf(p) { return hex(p.accent, "#ffd86b"); }
+
+  // ── Kingdom background ─────────────────────────────────────
+  // Paint once with the default family colours (so the flags are there
+  // immediately), then repaint with the colours from the data.
+  function paintKingdom(patrols) {
+    var canvas = document.getElementById("kingdom");
+    var colors = [["#8a5a32", "#f2f1ec"], ["#d83a2e", "#f5c518"], ["#26262c", "#f2f1ec"], ["#2f7fe0", "#f08a24"]];
+    (patrols || []).slice(0, 4).forEach(function (p, i) { if (p) colors[i] = [colorOf(p), accentOf(p)]; });
+    if (Art && canvas) Art.paintKingdom(canvas, colors);
   }
 
+  // ── Throne ─────────────────────────────────────────────────
+  // The throne stays empty until data.throne names a family.
+  function renderThrone(list, data) {
+    var holderName = String(data.throne || "").trim();
+    var holder = list.filter(function (p) { return norm(p.name) === norm(holderName); })[0];
+    var art = document.getElementById("throne-art");
+    if (Art) Art.paintThrone(art, holder ? colorOf(holder) : null, holder ? accentOf(holder) : null);
+    art.setAttribute("aria-label", holder ? "Le trône royal, aux couleurs de " + holder.name : "Le trône royal, vide");
+
+    var state = document.getElementById("throne");
+    state.textContent = "";
+    if (holder) {
+      state.appendChild(el("span", { translate: "no" }, holder.name));
+      state.appendChild(document.createTextNode(" règne sur Phoenixia"));
+    } else {
+      state.textContent = "Le trône est vide";
+    }
+  }
+
+  // ── Ranking ────────────────────────────────────────────────
   // Bar scale per criterion: its "max" from the data file if set, otherwise the
   // best score among the families (so the leader in that criterion fills the bar).
+  // How full a bar is (0..1). "scale": "log" in the data file makes early points
+  // count for more: the first few points already fill a visible part of the bar.
+  function barFraction(c, v, max) {
+    if (!(max > 0) || v <= 0) return 0;
+    var f = c.scale === "log" ? Math.log1p(v) / Math.log1p(max) : v / max;
+    return Math.min(1, Math.max(0, f));
+  }
+
   function scaleFor(c, list) {
     if (c.max > 0) return c.max;
     return list.reduce(function (m, p) { return Math.max(m, toNumber(p.scores[c.id])); }, 0);
   }
 
-  function media(p, aboveFold) {
-    var box = el("div", { "class": "card-media" });
-    var mono = el("span", { "class": "monogram", "aria-hidden": "true" }, p.name.charAt(0).toUpperCase());
-    box.appendChild(mono);
-    if (p.image) {
-      var img = el("img", { src: p.image, alt: "Emblème de la famille " + p.name, width: "640", height: "400", decoding: "async" });
-      if (aboveFold) img.setAttribute("fetchpriority", "high");
-      else img.setAttribute("loading", "lazy");
-      img.addEventListener("error", function () { img.remove(); });
-      box.appendChild(img);
-    }
-    return box;
+  function crest(p, eager) {
+    var canvas = el("canvas", { "class": "crest", "aria-hidden": "true" });
+    if (Art) Art.paintCrest(canvas, colorOf(p), accentOf(p));
+    if (!p.image) return canvas;
+    var img = el("img", { "class": "crest-img", src: p.image, alt: "", width: "48", height: "48", decoding: "async" });
+    if (eager) img.setAttribute("fetchpriority", "high"); else img.setAttribute("loading", "lazy");
+    img.hidden = true;
+    img.addEventListener("load", function () { img.hidden = false; canvas.remove(); });
+    img.addEventListener("error", function () { img.remove(); });
+    var frag = document.createDocumentFragment();
+    frag.appendChild(canvas);
+    frag.appendChild(img);
+    return frag;
   }
 
-  function renderCards(list, data) {
-    var ol = document.getElementById("cards");
+  function ordinal(n) { return n === 1 ? "1re place" : n + "e place"; }
+
+  function renderRanks(list, data) {
+    var ol = document.getElementById("ranks");
     ol.textContent = "";
     var scales = {};
     data.criteria.forEach(function (c) { if (!c.locked) scales[c.id] = scaleFor(c, list); });
-    var unit = data.ranking === "average" ? "moy." : "pts";
+    var unit = data.ranking === "average" ? "moyenne" : "points";
+    var started = list[0] && list[0].value > 0;
     var fills = [];
 
     list.forEach(function (p, i) {
-      var isLeader = p.rank === 1 && p.value > 0;
-      var li = el("li", { "class": "card" + (isLeader ? " leader" : "") });
+      var li = el("li", { "class": "rank" });
+      li.style.setProperty("--c", colorOf(p));
+      li.style.setProperty("--c2", accentOf(p));
 
-      var m = media(p, i < 2);
-      var badge = el("span", { "class": "rank" });
-      badge.appendChild(el("span", { "aria-hidden": "true" }, (isLeader ? "👑 " : "#") + p.rank));
-      badge.appendChild(el("span", { "class": "sr-only" }, "Rang " + p.rank + (isLeader ? ", sur le trône" : "")));
-      m.appendChild(badge);
-      li.appendChild(m);
+      li.appendChild(el("p", { "class": "rank-num", "aria-hidden": "true" }, started ? String(p.rank) : "–"));
+      li.appendChild(crest(p, i < 2));
+      var name = el("div", { "class": "rank-name" });
+      name.appendChild(el("h3", { translate: "no" }, p.name));
+      var tied = list.filter(function (q) { return q.rank === p.rank; }).length > 1;
+      name.appendChild(el("p", null, !started ? "En attente" : ordinal(p.rank) + (tied ? " (ex æquo)" : "")));
+      li.appendChild(name);
+      var total = el("p", { "class": "rank-total" }, nf.format(p.value));
+      total.appendChild(el("small", null, unit));
+      li.appendChild(total);
 
-      var body = el("div", { "class": "card-body" });
-      var head = el("div", { "class": "card-head" });
-      head.appendChild(el("h3", { "class": "card-name", translate: "no" }, p.name));
-      var total = el("p", { "class": "card-total" }, nf.format(p.value) + " ");
-      total.appendChild(el("span", null, unit));
-      head.appendChild(total);
-      body.appendChild(head);
-
-      var stats = el("ul", { "class": "stats" });
+      var ul = el("ul", { "class": "stats" });
       data.criteria.forEach(function (c) {
         var item = el("li", { "class": "stat" + (c.locked ? " locked" : "") });
         var row = el("div", { "class": "stat-row" });
-        var label = withIcon(c.locked ? "🔒" : "", c.label);
-        if (c.locked) label.appendChild(el("span", { "class": "sr-only" }, " (verrouillé)"));
+        var label = withIcon(c.locked ? "🔒" : "", c.locked ? "???" : c.label);
+        if (c.locked) label.appendChild(el("span", { "class": "sr-only" }, " (critère verrouillé)"));
         row.appendChild(label);
         var v = toNumber(p.scores[c.id]);
         var max = scales[c.id];
-        row.appendChild(el("span", null, c.locked ? "Bientôt" : nf.format(v) + (c.max > 0 ? " / " + nf.format(c.max) : "")));
+        row.appendChild(el("span", null, c.locked ? "Bientôt" : nf.format(v)));
         item.appendChild(row);
-
         var bar = el("div", { "class": "bar" });
         if (c.locked) {
           bar.setAttribute("aria-hidden", "true");
@@ -216,17 +235,16 @@
           bar.setAttribute("aria-valuenow", String(v));
           var fill = el("div", { "class": "bar-fill" });
           bar.appendChild(fill);
-          fills.push([fill, max > 0 ? Math.min(1, Math.max(0, v / max)) : 0]);
+          fills.push([fill, barFraction(c, v, max)]);
         }
         item.appendChild(bar);
-        stats.appendChild(item);
+        ul.appendChild(item);
       });
-      body.appendChild(stats);
-      li.appendChild(body);
+      li.appendChild(ul);
       ol.appendChild(li);
     });
 
-    // Grow the bars after the first paint.
+    // Fill the bars after the first paint.
     requestAnimationFrame(function () {
       requestAnimationFrame(function () {
         fills.forEach(function (f) { f[0].style.setProperty("--p", f[1]); });
@@ -234,37 +252,57 @@
     });
 
     var updated = document.getElementById("updated");
-    if (data.updated) {
-      updated.textContent = "Mis à jour le " + df.format(new Date(data.updated + "T12:00:00"));
-    } else {
-      updated.textContent = "Données en direct depuis la feuille de calcul.";
-    }
+    updated.textContent = data.updated
+      ? "Mis à jour le " + df.format(new Date(data.updated + "T12:00:00"))
+      : "En direct depuis la feuille de calcul · " + tf.format(new Date());
   }
 
   function renderCriteria(data) {
     var ul = document.getElementById("criteria");
     ul.textContent = "";
     data.criteria.forEach(function (c) {
-      var li = el("li", c.locked ? { "class": "locked" } : null);
-      li.appendChild(withIcon(c.locked ? "🔒" : "", c.label));
-      li.appendChild(el("span", null, c.locked ? "Révélé plus tard" : (c.hint || "")));
+      var li = el("li", { "class": "quest" + (c.locked ? " locked" : "") });
+      var name = el("span", { "class": "quest-name" });
+      name.appendChild(withIcon(c.locked ? "🔒" : "", c.locked ? "???" : c.label));
+      if (c.locked) name.appendChild(el("span", { "class": "sr-only" }, " (critère verrouillé)"));
+      li.appendChild(name);
+      li.appendChild(el("span", { "class": "quest-hint" }, c.locked ? "Révélé plus tard" : (c.hint || "")));
       ul.appendChild(li);
     });
   }
 
   function render(data) {
     var list = rank(data);
+    paintKingdom(data.patrols);
     renderThrone(list, data);
-    renderCards(list, data);
+    renderRanks(list, data);
     renderCriteria(data);
   }
 
   function showError() {
-    var box = document.getElementById("throne");
-    box.textContent = "";
-    box.appendChild(el("p", { "class": "muted" },
+    document.getElementById("throne").textContent = "Le trône est vide";
+    var ol = document.getElementById("ranks");
+    ol.textContent = "";
+    ol.appendChild(el("li", { "class": "quest" },
       "Impossible de charger le classement. Vérifiez votre connexion puis rechargez la page."));
   }
+
+  // Fade the background a little more as the page scrolls.
+  (function () {
+    var root = document.documentElement, ticking = false;
+    function update() {
+      ticking = false;
+      var f = Math.min(1, Math.max(0, window.scrollY / 500));
+      root.style.setProperty("--fade", f.toFixed(3));
+    }
+    window.addEventListener("scroll", function () {
+      if (!ticking) { ticking = true; requestAnimationFrame(update); }
+    }, { passive: true });
+    update();
+  })();
+
+  paintKingdom();
+  if (Art) Art.paintThrone(document.getElementById("throne-art"), null);
 
   var cfg = window.PHENIX_CONFIG || {};
   fetch("data/patrols.json", { cache: "no-cache" })
