@@ -1,0 +1,242 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <base target="_top">
+  <meta charset="utf-8">
+  <style>
+    :root { --ink: #2b2118; --soft: #6b5a48; --paper: #f6ecd6; --card: #fffaf0; --line: #d9c7a5; --gold: #c98f1a; --red: #b83a2b; --ok: #2f7d3a; }
+    * { box-sizing: border-box; }
+    body { margin: 0; font: 15px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; color: var(--ink); background: var(--paper); }
+    main { max-width: 760px; margin: 0 auto; padding: 16px; }
+    h1 { font-size: 1.4rem; margin: 0.5rem 0 1rem; }
+    h2 { font-size: 1.1rem; margin: 0 0 0.75rem; }
+    section { background: var(--card); border: 2px solid var(--line); border-radius: 8px; padding: 14px; margin-bottom: 16px; }
+    label { display: block; font-size: 0.85rem; color: var(--soft); margin-bottom: 2px; }
+    input, select { font: inherit; padding: 6px 8px; border: 1px solid var(--line); border-radius: 6px; background: #fff; width: 100%; min-width: 0; }
+    input:focus-visible, select:focus-visible, button:focus-visible { outline: 2px solid var(--gold); outline-offset: 1px; }
+    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 10px; margin-bottom: 10px; }
+    .fam small { display: block; color: var(--gold); font-weight: 600; min-height: 1.2em; }
+    button { font: inherit; font-weight: 600; padding: 8px 14px; border: 0; border-radius: 6px; background: var(--gold); color: #fff; cursor: pointer; }
+    button:disabled { opacity: 0.5; cursor: wait; }
+    button.del { background: none; color: var(--red); padding: 2px 6px; font-weight: 400; }
+    table { width: 100%; border-collapse: collapse; font-size: 0.9rem; }
+    th, td { text-align: left; padding: 5px 6px; border-bottom: 1px solid var(--line); }
+    td.n, th.n { text-align: right; font-variant-numeric: tabular-nums; }
+    .wrap { overflow-x: auto; }
+    .wrap td { white-space: nowrap; }
+    .muted { color: var(--soft); font-size: 0.85rem; }
+    .tag { display: inline-block; padding: 0 6px; border-radius: 4px; background: #f3dfae; font-weight: 600; }
+    .tag.on { background: var(--gold); color: #fff; }
+    #msg { position: sticky; top: 0; z-index: 1; margin: 0 0 12px; padding: 8px 12px; border-radius: 6px; display: none; }
+    #msg.ok { display: block; background: #dff0dc; color: var(--ok); }
+    #msg.err { display: block; background: #f6d9d4; color: var(--red); }
+  </style>
+</head>
+<body>
+<main>
+  <h1>Admin · Le Trône de Phoenixia</h1>
+  <p id="msg" role="status" aria-live="polite"></p>
+
+  <section aria-labelledby="t-sig">
+    <h2 id="t-sig">Signatures gagnées</h2>
+    <form id="sig-form">
+      <div class="grid">
+        <div><label for="sig-date">Date</label><input id="sig-date" type="date" required></div>
+        <div><label for="sig-note">Note (facultatif)</label><input id="sig-note" type="text" placeholder="Réunion du samedi" autocomplete="off"></div>
+      </div>
+      <div class="grid" id="sig-fams"></div>
+      <button type="submit">Enregistrer</button>
+      <p class="muted">Le multiplicateur actif à cette date est appliqué et reste attaché à ces signatures.</p>
+    </form>
+  </section>
+
+  <section aria-labelledby="t-mult">
+    <h2 id="t-mult">Multiplicateurs</h2>
+    <form id="mult-form">
+      <div class="grid">
+        <div><label for="m-fam">Famille</label><select id="m-fam"></select></div>
+        <div><label for="m-fac">Facteur</label><input id="m-fac" type="number" min="0.1" step="0.1" value="2" required inputmode="decimal"></div>
+        <div><label for="m-start">Début</label><input id="m-start" type="date" required></div>
+        <div><label for="m-end">Fin (incluse)</label><input id="m-end" type="date"></div>
+        <div><label for="m-note">Note (facultatif)</label><input id="m-note" type="text" placeholder="Récompense du grand jeu" autocomplete="off"></div>
+      </div>
+      <button type="submit">Ajouter</button>
+    </form>
+    <div class="wrap" style="margin-top:12px">
+      <table>
+        <thead><tr><th>Famille</th><th class="n">Facteur</th><th>Période</th><th>Note</th><th></th></tr></thead>
+        <tbody id="mult-list"></tbody>
+      </table>
+    </div>
+    <p class="muted">Supprimer un multiplicateur ne change pas les points déjà enregistrés.</p>
+  </section>
+
+  <section aria-labelledby="t-tot">
+    <h2 id="t-tot">Totaux</h2>
+    <div class="wrap">
+      <table>
+        <thead><tr><th>Famille</th><th class="n">Signatures</th><th class="n">Points (avec multiplicateurs)</th></tr></thead>
+        <tbody id="totals"></tbody>
+      </table>
+    </div>
+  </section>
+
+  <section aria-labelledby="t-log">
+    <h2 id="t-log">Dernières entrées</h2>
+    <div class="wrap">
+      <table>
+        <thead><tr><th>Date</th><th>Famille</th><th class="n">Sign.</th><th class="n">×</th><th class="n">Points</th><th>Note</th><th></th></tr></thead>
+        <tbody id="log"></tbody>
+      </table>
+    </div>
+  </section>
+</main>
+
+<script>
+  var state = null;
+  var $ = function (id) { return document.getElementById(id); };
+
+  function td(text, cls) { var c = document.createElement("td"); c.textContent = text; if (cls) c.className = cls; return c; }
+  function num(n) { return String(Math.round(n * 100) / 100).replace(".", ","); }
+
+  function say(text, ok) {
+    var m = $("msg");
+    m.textContent = text;
+    m.className = ok ? "ok" : "err";
+  }
+
+  function busy(on) {
+    Array.prototype.forEach.call(document.querySelectorAll("button"), function (b) { b.disabled = on; });
+  }
+
+  function call(fn, args, done) {
+    busy(true);
+    var run = google.script.run
+      .withSuccessHandler(function (s) { busy(false); render(s); if (done) done(); })
+      .withFailureHandler(function (e) { busy(false); say(e && e.message ? e.message : String(e), false); });
+    run[fn].apply(run, args || []);
+  }
+
+  function factorFor(family, day) {
+    return state.multipliers.reduce(function (f, m) {
+      var who = m.family === state.all || m.family === family;
+      var when = m.start <= day && (!m.end || day <= m.end);
+      return who && when ? f * m.factor : f;
+    }, 1);
+  }
+
+  function hints() {
+    var day = $("sig-date").value;
+    state.families.forEach(function (f) {
+      var k = day ? factorFor(f, day) : 1;
+      $("hint-" + f).textContent = k !== 1 ? "×" + num(k) + " actif" : "";
+    });
+  }
+
+  function render(s) {
+    state = s;
+
+    var box = $("sig-fams");
+    if (!box.children.length) {
+      s.families.forEach(function (f) {
+        var d = document.createElement("div");
+        d.className = "fam";
+        d.innerHTML = '<label></label><input type="number" min="0" step="1" inputmode="numeric" placeholder="0"><small aria-live="polite"></small>';
+        d.querySelector("label").textContent = f;
+        d.querySelector("label").htmlFor = "sig-" + f;
+        d.querySelector("input").id = "sig-" + f;
+        d.querySelector("small").id = "hint-" + f;
+        box.appendChild(d);
+      });
+      var sel = $("m-fam");
+      [s.all].concat(s.families).forEach(function (f) {
+        var o = document.createElement("option");
+        o.value = f; o.textContent = f === s.all ? "Toutes les familles" : f;
+        sel.appendChild(o);
+      });
+      $("sig-date").value = s.today;
+      $("m-start").value = s.today;
+    }
+    hints();
+
+    var ml = $("mult-list");
+    ml.textContent = "";
+    var mults = s.multipliers.slice().sort(function (a, b) { return a.start < b.start ? 1 : -1; });
+    if (!mults.length) {
+      var r0 = document.createElement("tr"); r0.appendChild(td("Aucun multiplicateur.", "muted")); r0.firstChild.colSpan = 5; ml.appendChild(r0);
+    }
+    mults.forEach(function (m) {
+      var tr = document.createElement("tr");
+      var active = m.start <= s.today && (!m.end || s.today <= m.end);
+      var over = m.end && m.end < s.today;
+      tr.appendChild(td(m.family === s.all ? "Toutes" : m.family));
+      var f = td("", "n"); var tag = document.createElement("span"); tag.className = "tag" + (active ? " on" : ""); tag.textContent = "×" + num(m.factor); f.appendChild(tag); tr.appendChild(f);
+      tr.appendChild(td(m.start + " → " + (m.end || "…") + (active ? " (en cours)" : over ? " (terminé)" : " (à venir)")));
+      tr.appendChild(td(m.note));
+      var c = document.createElement("td"); var b = document.createElement("button");
+      b.className = "del"; b.type = "button"; b.textContent = "Supprimer";
+      b.setAttribute("aria-label", "Supprimer le multiplicateur " + m.family + " ×" + num(m.factor));
+      b.onclick = function () {
+        if (confirm("Supprimer ce multiplicateur ?")) call("phxDeleteMultiplier", [m.row, m.family, m.start], function () { say("Multiplicateur supprimé. Visible sur le site d’ici ~5 min.", true); });
+      };
+      c.appendChild(b); tr.appendChild(c);
+      ml.appendChild(tr);
+    });
+
+    var tt = $("totals");
+    tt.textContent = "";
+    s.totals.forEach(function (t) {
+      var tr = document.createElement("tr");
+      tr.appendChild(td(t.family)); tr.appendChild(td(num(t.signatures), "n")); tr.appendChild(td(num(t.points), "n"));
+      tt.appendChild(tr);
+    });
+
+    var lg = $("log");
+    lg.textContent = "";
+    if (!s.entries.length) {
+      var r1 = document.createElement("tr"); r1.appendChild(td("Aucune entrée.", "muted")); r1.firstChild.colSpan = 7; lg.appendChild(r1);
+    }
+    s.entries.forEach(function (e) {
+      var tr = document.createElement("tr");
+      tr.appendChild(td(e.date)); tr.appendChild(td(e.family)); tr.appendChild(td(num(e.signatures), "n"));
+      tr.appendChild(td(e.factor !== 1 ? "×" + num(e.factor) : "", "n")); tr.appendChild(td(num(e.points), "n")); tr.appendChild(td(e.note));
+      var c = document.createElement("td"); var b = document.createElement("button");
+      b.className = "del"; b.type = "button"; b.textContent = "Supprimer";
+      b.setAttribute("aria-label", "Supprimer l’entrée " + e.family + " du " + e.date);
+      b.onclick = function () {
+        if (confirm("Supprimer cette entrée (" + e.family + ", " + e.date + ") ?")) call("phxDeleteEntry", [e.row, e.date, e.family], function () { say("Entrée supprimée. Visible sur le site d’ici ~5 min.", true); });
+      };
+      c.appendChild(b); tr.appendChild(c);
+      lg.appendChild(tr);
+    });
+  }
+
+  $("sig-date").addEventListener("input", function () { if (state) hints(); });
+
+  $("sig-form").addEventListener("submit", function (ev) {
+    ev.preventDefault();
+    var gains = {}, any = false;
+    state.families.forEach(function (f) {
+      var v = parseFloat($("sig-" + f).value);
+      if (v) { gains[f] = v; any = true; }
+    });
+    if (!any) { say("Entrez au moins un nombre de signatures.", false); return; }
+    call("phxAddEntries", [$("sig-date").value, gains, $("sig-note").value], function () {
+      state.families.forEach(function (f) { $("sig-" + f).value = ""; });
+      $("sig-note").value = "";
+      say("Signatures enregistrées. Visible sur le site d’ici ~5 min.", true);
+    });
+  });
+
+  $("mult-form").addEventListener("submit", function (ev) {
+    ev.preventDefault();
+    call("phxAddMultiplier", [$("m-fam").value, $("m-fac").value, $("m-start").value, $("m-end").value, $("m-note").value], function () {
+      $("m-note").value = "";
+      say("Multiplicateur ajouté. Visible sur le site d’ici ~5 min.", true);
+    });
+  });
+
+  call("phxState");
+</script>
+</body>
+</html>

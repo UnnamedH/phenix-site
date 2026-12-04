@@ -94,12 +94,53 @@
     return "Dernière modification : " + day + (w.h != null ? " à " + two(w.h) + ":" + two(w.mi) : "");
   }
 
+  // ── Multipliers ────────────────────────────────────────────
+  // The admin panel writes the multipliers that are not over yet on the Site tab:
+  // a "Multiplicateurs:" cell followed by cells like "Condor x2 (2026-12-05 → 2026-12-12)"
+  // ("Toutes" for every family, "…" for no end). Only the ones running today are kept.
+  var MULT_LABEL = /^multiplicateurs?\s*:?\s*$/i;
+  var MULT_CELL = /^(.+?)\s+[x×]\s*([\d.,]+)\s*\(\s*(\d{4}-\d{2}-\d{2})\s*(?:→|->)\s*(\d{4}-\d{2}-\d{2}|…|\.\.\.)?\s*\)/i;
+
+  function localDay() {
+    var d = new Date();
+    return d.getFullYear() + "-" + two(d.getMonth() + 1) + "-" + two(d.getDate());
+  }
+
+  function extractMults(rows) {
+    var today = localDay(), list = [];
+    rows.forEach(function (r) {
+      for (var i = 0; i < r.length; i++) {
+        if (!MULT_LABEL.test(String(r[i]))) continue;
+        for (var j = i + 1; j < r.length; j++) {
+          var m = MULT_CELL.exec(String(r[j]).trim());
+          if (!m) continue;
+          var end = /^\d/.test(m[4] || "") ? m[4] : null;
+          if (m[3] <= today && (!end || today <= end)) list.push({ who: norm(m[1]), factor: toNumber(m[2]), end: end });
+        }
+      }
+    });
+    return list;
+  }
+
+  // Combined multiplier for one family today: { factor, end } or null.
+  function multFor(name, mults) {
+    var k = norm(name), factor = 1, end = null;
+    (mults || []).forEach(function (m) {
+      if (m.who !== k && m.who !== "toutes" && m.who !== "all") return;
+      factor *= m.factor;
+      if (m.end && (!end || m.end < end)) end = m.end;
+    });
+    return factor !== 1 ? { factor: factor, end: end } : null;
+  }
+
   // Replace the JSON scores with the ones found in the published Google Sheet.
   // The sheet layout is forgiving: blank rows/columns are fine, the family column
   // is found by its names, the header row is the row just above the first family,
   // and a criterion column can be titled with its id, label or any of its "aliases".
   function applySheet(data, csv) {
-    var parsed = extractWhen(parseCsv(csv));
+    var all = parseCsv(csv);
+    var mults = extractMults(all);
+    var parsed = extractWhen(all);
     var rows = parsed.rows;
     var known = {};
     data.patrols.forEach(function (p) { known[norm(p.name)] = p; });
@@ -130,6 +171,7 @@
       for (var id in colFor) scores[id] = toNumber(r[colFor[id]]);
       return Object.assign({}, k || {}, { name: k ? k.name : String(r[nameCol]).trim(), scores: scores });
     });
+    patrols.forEach(function (p) { p.mult = multFor(p.name, mults); });
     if (patrols.length) data.patrols = patrols;
     data.updated = null;       // the JSON date no longer applies: the sheet is the source
     data.lastChange = parsed.when;
@@ -150,6 +192,7 @@
         image: p.image,
         color: p.color,
         accent: p.accent,
+        mult: p.mult || null,
         order: p.order,
         scores: p.scores || {},
         value: useAverage && active.length ? sum / active.length : sum
@@ -232,6 +275,14 @@
     return frag;
   }
 
+  function multBadge(m) {
+    var until = m.end ? " jusqu’au " + df.format(new Date(m.end + "T12:00:00Z")) : "";
+    var b = el("span", { "class": "mult", title: "Multiplicateur actif" + until });
+    b.appendChild(el("span", { "aria-hidden": "true" }, "×" + nf.format(m.factor)));
+    b.appendChild(el("span", { "class": "sr-only" }, " (multiplicateur ×" + nf.format(m.factor) + " actif" + until + ")"));
+    return b;
+  }
+
   function ordinal(n) { return n === 1 ? "1re place" : n + "e place"; }
 
   function renderRanks(list, data) {
@@ -265,6 +316,7 @@
         var row = el("div", { "class": "stat-row" });
         var label = withIcon(c.locked ? "🔒" : "", c.locked ? "???" : c.label);
         if (c.locked) label.appendChild(el("span", { "class": "sr-only" }, " (critère verrouillé)"));
+        if (c.multiplied && !c.locked && p.mult) label.appendChild(multBadge(p.mult));
         row.appendChild(label);
         var v = toNumber(p.scores[c.id]);
         var max = scales[c.id];

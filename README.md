@@ -40,6 +40,34 @@ The layout is forgiving: blank rows and columns are fine, and headers can use a 
 After that, edits in the sheet appear on the site within a few minutes (Google caches the published file).
 If the sheet can't be reached, the site falls back to `data/patrols.json`.
 
+## Admin panel and Trophies multipliers
+
+The admin panel is a small Google Apps Script web app attached to the score sheet. Only your Google account can open it, so the public site holds no password. The two files are in `admin/`; they do nothing on the website itself.
+
+**Install (once):**
+
+1. In the sheet: **Extensions → Apps Script**. Replace everything in `Code.gs` with `admin/Code.gs`. It already includes the "Dernière mise à jour" stamp, so the old `onEdit` must go: two functions with the same name would clash.
+2. **+ → HTML**, name it exactly `Admin`, and paste `admin/Admin.html`.
+3. **Deploy → New deployment → Web app**: *Execute as: Me*, *Who has access: Only myself*. Authorise it, then bookmark the web-app URL: that is your admin panel.
+4. After changing the code later: **Deploy → Manage deployments → edit → New version**.
+
+**What it does:**
+
+- **Signatures gagnées:** for a date, type the signatures each family earned. Each one is saved as a row in a `Signatures` tab: `Date | Famille | Signatures | Multiplicateur | Points | Note`. The multiplier active on that date is fixed into the row, so it only counts for signatures made during it.
+- **Multiplicateurs:** a family (or *Toutes*), a factor (e.g. 2), a start and an end date (both included; leave the end empty for "until removed"). Saved in a `Multiplicateurs` tab. Two multipliers at once multiply (×2 and ×1.5 make ×3). Deleting one never changes points already recorded; to fix a mistake, delete the entry and record it again.
+- Every change stamps "Dernière mise à jour" and writes the running multipliers on the `Site` tab, row 1 from column F (`Multiplicateurs:` then cells like `Condor x2 (2026-12-05 → 2026-12-12)`). The site shows a blinking `×2` badge next to Trophies for those families while it runs. Keep row 1 from column F free.
+- The site updates within ~5 minutes (Google caches the published sheet).
+
+**Connect it to Trophies:** wherever the sheet currently holds each family's signature count, use the multiplied points instead, e.g. for Grizzly:
+
+```
+=SUMIF(Signatures!B:B; "Grizzly"; Signatures!E:E)
+```
+
+(use `,` instead of `;` if your sheet is in English). Your log formula then works on that number as before. To start, record one entry per family dated before the first multiplier with their current signature count and the note `Départ`.
+
+The criterion that shows the badge is set with `"multiplied": true` in `data/patrols.json` (Trophies).
+
 ## Settings (in `data/patrols.json`)
 
 - `throne`: the family sitting on the throne (e.g. `"Condor"`), or `null` to keep it empty. It is set by hand on purpose: the throne goes to the family that completes all its stats.

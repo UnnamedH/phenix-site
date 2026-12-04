@@ -18,6 +18,7 @@
       "id": "trophies",
       "label": "Trophies",
       "hint": "Les signatures du Prêt",
+      "multiplied": true,
       "aliases": [
         "Trophy",
         "Progression",
