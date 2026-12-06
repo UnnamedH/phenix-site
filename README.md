@@ -40,41 +40,33 @@ The layout is forgiving: blank rows and columns are fine, and headers can use a 
 After that, edits in the sheet appear on the site within a few minutes (Google caches the published file).
 If the sheet can't be reached, the site falls back to `data/patrols.json`.
 
-## Trophies multipliers (all in the sheet)
+## Signatures and Trophies multipliers (Google Sheets)
 
-A multiplier (e.g. ×2 for Condor from 5 to 12 December) only counts for the signatures made during it. It is done with two extra tabs and formulas; no script is needed. The formulas use `,` (English sheet settings); a French-settings sheet uses `;` instead.
+Signatures are logged in the **Signatures** tab, one row per scout per meeting:
 
-**Tab `Multiplicateurs`** (type it by hand). Use real dates (cells formatted as dates), not text:
+| Date | Membre | Signatures | Famille | Nombre | Multiplicateur | Points | Note |
+|---|---|---|---|---|---|---|---|
+| 2026-12-05 | Peter Maalouf | SC8,9,B172.1 | *auto* | *auto* | *auto* | *auto* | |
 
-| A: Famille | B: Facteur | C: Début | D: Fin | E: Note |
-|---|---|---|---|---|
-| Condor | 2 | 05/12/2026 | 12/12/2026 | grand jeu |
-| Toutes | 1.5 | 20/12/2026 | | |
+You type **Date**, **Membre** (drop-down of the scouts), **Signatures** (the codes, as before) and an optional **Note**. The other columns are formulas:
+- **Famille** comes from the scout's family in Trimestre 1;
+- **Nombre** = number of codes (commas + 1);
+- **Multiplicateur** = the multipliers running on that date for that family (see below), multiplied together;
+- **Points** = Nombre × Multiplicateur.
 
-`Toutes` = every family. An empty end = until you set one. Both dates are included. Overlapping multipliers multiply (×2 and ×1.5 make ×3).
+**Trimestre 1** fills itself: each scout's cell for a meeting shows the codes logged between that column's date and the next one (dates in row 5; the date after the last column ends the trimester). So you still see at a glance who signs and who doesn't, and the counts work as before.
 
-**Tab `Signatures`**: one row per family per meeting. Type columns A to C (and F); D and E are formulas, filled down the column:
+**Site** tab: Trophies uses the total *Points* per family, so multipliers count.
 
-| A: Date | B: Famille | C: Signatures | D: Multiplicateur | E: Points | F: Note |
-|---|---|---|---|---|---|
+**Multiplicateurs** tab (typed by hand, real dates): `Famille | Facteur | Début | Fin | Note`. `Toutes` = every family; an empty end = no end; both dates included. A multiplier only counts for signatures logged with a date inside it. Don't delete a used row (that would change past points); to stop one early, change its end date.
 
-D2:
-```
-=IF(A2="","",PRODUCT(ARRAYFORMULA(IF((Multiplicateurs!$A$2:$A$100<>"")*((Multiplicateurs!$A$2:$A$100=B2)+(Multiplicateurs!$A$2:$A$100="Toutes"))*(Multiplicateurs!$C$2:$C$100<=A2)*((Multiplicateurs!$D$2:$D$100="")+(Multiplicateurs!$D$2:$D$100>=A2)),Multiplicateurs!$B$2:$B$100,1))))
-```
-E2:
-```
-=IF(A2="","",C2*D2)
-```
-Each row's multiplier comes from its date, so signatures after a multiplier ends count ×1 again and past rows keep their ×2. **Don't delete a multiplier row once it has been used**: that would change past points. To stop one early, change its end date instead.
-
-**Family totals**: where the sheet holds each family's signature count, use the multiplied points, e.g. `=SUMIF(Signatures!B:B,"Grizzly",Signatures!E:E)`. The Trophies formula then works on that number as before. To start, add one row per family with today's count and the note `Départ`.
-
-**Badge on the site**: on the `Site` tab, type `Multiplicateurs:` in F1 and put this in G1:
+**Badge on the site**: on the `Site` tab, F1 = `Multiplicateurs:` and G1 =
 ```
 =IFERROR(TEXTJOIN("; ",TRUE,FILTER(Multiplicateurs!A2:A&" x"&Multiplicateurs!B2:B&" ("&TEXT(Multiplicateurs!C2:C,"yyyy-mm-dd")&" → "&IF(Multiplicateurs!D2:D="","…",TEXT(Multiplicateurs!D2:D,"yyyy-mm-dd"))&")",Multiplicateurs!A2:A<>"")),"")
 ```
-The site shows a blinking `×2` next to Trophies for each family with a multiplier running today, and hides it once the end date has passed. The criterion that gets the badge is set with `"multiplied": true` in `data/patrols.json`.
+The site shows a blinking `×2` next to Trophies while a family's multiplier runs (criterion with `"multiplied": true` in `data/patrols.json`).
+
+**One-time setup**: `sheet/setup-signatures.gs` sets all of this up in the Google Sheet (dates row, formulas, moving the codes already typed in Trimestre 1 into Signatures, Site formulas). In the sheet: Extensions → Apps Script → new file → paste → save → run `phxSetupSignatures`. It can be run again safely. Undo with File → Version history. After that, the script is not needed.
 
 ## Settings (in `data/patrols.json`)
 
