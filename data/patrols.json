@@ -17,14 +17,13 @@
     {
       "id": "trophies",
       "label": "Trophies",
-      "hint": "Les signatures du Prêt",
+      "hint": "Les signatures du Prêt, par scout",
       "multiplied": true,
       "aliases": [
         "Trophy",
         "Progression",
         "Prêt"
-      ],
-      "max": 100
+      ]
     },
     {
       "id": "esprit",

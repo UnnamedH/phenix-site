@@ -56,7 +56,11 @@ You type **Date**, **Membre** (drop-down of the scouts), **Signatures** (the cod
 
 **Trimestre 1** fills itself: each scout's cell for a meeting shows the codes logged between that column's date and the next one (dates in row 5; the date after the last column ends the trimester). So you still see at a glance who signs and who doesn't, and the counts work as before.
 
-**Site** tab: Trophies uses the total *Points* per family, so multipliers count.
+**Site** tab: Trophies = the family's *Points* (multipliers included) divided by its number of scouts, so patrol size doesn't matter. C5, dragged down to C8:
+```
+=SUMIF(Signatures!$D:$D,$B5,Signatures!$G:$G)/COUNTIFS('Trimestre 1'!$A:$A,$B5,'Trimestre 1'!$B:$B,"<>Patrouille*")
+```
+It is a plain number (no 0–100 scale): on the site the leading family's Trophies bar is full and the others are relative to it.
 
 **Multiplicateurs** tab (typed by hand, real dates): `Famille | Facteur | Début | Fin | Note`. `Toutes` = every family; an empty end = no end; both dates included. A multiplier only counts for signatures logged with a date inside it. Don't delete a used row (that would change past points); to stop one early, change its end date.
 
