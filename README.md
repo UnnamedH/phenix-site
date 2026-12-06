@@ -66,6 +66,17 @@ You type **Date**, **Membre** (drop-down of the scouts), **Signatures** (the cod
 ```
 The site shows a blinking `×2` next to Trophies while a family's multiplier runs (criterion with `"multiplied": true` in `data/patrols.json`).
 
+**Duplicate codes**: two extra columns in Signatures flag a code logged twice for the same scout (on any date). Shorthand is expanded first: `SC8,9` = SC8, SC9; `B210.6,7` = B210.6, B210.7.
+- I1 `Codes`, I2:
+```
+=MAP(C2:C2001,LAMBDA(raw,IF(raw="","",IFERROR(TEXTJOIN(",",TRUE,SCAN("",SPLIT(UPPER(SUBSTITUTE(raw," ","")),","),LAMBDA(prev,tok,IF(REGEXMATCH(TO_TEXT(tok),"^[A-Z]"),TO_TEXT(tok),IFERROR(REGEXEXTRACT(prev,"^(.*?)\d+$"),"")&TO_TEXT(tok))))),raw))))
+```
+- J1 `Doublon`, J2:
+```
+=MAP(B2:B2001,I2:I2001,LAMBDA(who,list,IF(list="","",IFERROR(TEXTJOIN(", ",TRUE,FILTER(SPLIT(list,","),MAP(SPLIT(list,","),LAMBDA(code,SUMPRODUCT((TRIM(B2:B2001)=TRIM(who))*(LEN(",,"&SUBSTITUTE(I2:I2001,",",",,")&",,")-LEN(SUBSTITUTE(",,"&SUBSTITUTE(I2:I2001,",",",,")&",,",","&code&",","")))/LEN(","&code&","))>1)))),""))))
+```
+- Format → Conditional formatting on `A2:J2001`, custom formula `=$J2<>""`, red fill: both rows of a duplicate turn red.
+
 **One-time setup**: `sheet/setup-signatures.gs` sets all of this up in the Google Sheet (dates row, formulas, moving the codes already typed in Trimestre 1 into Signatures, Site formulas). In the sheet: Extensions → Apps Script → new file → paste → save → run `phxSetupSignatures`. It can be run again safely. Undo with File → Version history. After that, the script is not needed.
 
 ## Settings (in `data/patrols.json`)
