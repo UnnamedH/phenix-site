@@ -95,9 +95,10 @@
   }
 
   // ── Multipliers ────────────────────────────────────────────
-  // The admin panel writes the multipliers that are not over yet on the Site tab:
-  // a "Multiplicateurs:" cell followed by cells like "Condor x2 (2026-12-05 → 2026-12-12)"
-  // ("Toutes" for every family, "…" for no end). Only the ones running today are kept.
+  // A formula on the Site tab lists the multipliers: a "Multiplicateurs:" cell followed
+  // by one or more cells like "Condor x2 (2026-12-05 → 2026-12-12)", several per cell
+  // separated by ";" ("Toutes" for every family, "…" for no end). Only the ones
+  // running today are kept, so a finished multiplier disappears on its own.
   var MULT_LABEL = /^multiplicateurs?\s*:?\s*$/i;
   var MULT_CELL = /^(.+?)\s+[x×]\s*([\d.,]+)\s*\(\s*(\d{4}-\d{2}-\d{2})\s*(?:→|->)\s*(\d{4}-\d{2}-\d{2}|…|\.\.\.)?\s*\)/i;
 
@@ -112,10 +113,12 @@
       for (var i = 0; i < r.length; i++) {
         if (!MULT_LABEL.test(String(r[i]))) continue;
         for (var j = i + 1; j < r.length; j++) {
-          var m = MULT_CELL.exec(String(r[j]).trim());
-          if (!m) continue;
-          var end = /^\d/.test(m[4] || "") ? m[4] : null;
-          if (m[3] <= today && (!end || today <= end)) list.push({ who: norm(m[1]), factor: toNumber(m[2]), end: end });
+          String(r[j]).split(/[;\n]/).forEach(function (part) {
+            var m = MULT_CELL.exec(part.trim());
+            if (!m) return;
+            var end = /^\d/.test(m[4] || "") ? m[4] : null;
+            if (m[3] <= today && (!end || today <= end)) list.push({ who: norm(m[1]), factor: toNumber(m[2]), end: end });
+          });
         }
       }
     });
